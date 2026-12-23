@@ -83,6 +83,13 @@ for (const id of REQUIRED_IDS) {
   });
 }
 
+check('button #reset-btn', () => {
+  const buttons = markup.match(/<button\b[^>]*>/gi) ?? [];
+  const count = buttons
+    .filter((tag) => /\sid\s*=\s*(["']?)reset-btn\1(?=[\s>])/i.test(tag)).length;
+  assert(count === 1, `expected exactly 1 <button id="reset-btn">, found ${count}`);
+});
+
 const stub = domStub();
 const page = vm.createContext({
   document: stub,
