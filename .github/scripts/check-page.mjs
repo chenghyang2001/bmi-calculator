@@ -115,4 +115,10 @@ for (const [bmi, expected] of CATEGORY_CASES) {
   });
 }
 
+// Exactly 25, but floating point gives 24.999999999999996.
+check('160 cm / 64 kg is Overweight', () => {
+  const actual = page.classifyBmi(page.calculateBmi(160, 64));
+  assert(actual === 'Overweight', `expected Overweight, got ${actual}`);
+});
+
 finish();
