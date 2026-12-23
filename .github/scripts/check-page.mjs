@@ -18,12 +18,15 @@ const BMI_CASES = [
 ];
 
 const CATEGORY_CASES = [
+  [18.4, 'Underweight'],
   [18.49, 'Underweight'],
   [18.5, 'Normal'],
+  [24.9, 'Normal'],
   [24.96, 'Normal'], // displays as 25.0 but is still below 25
-  [25, 'Overweight'],
+  [25.0, 'Overweight'],
+  [29.9, 'Overweight'],
   [29.96, 'Overweight'],
-  [30, 'Obese'],
+  [30.0, 'Obese'],
 ];
 
 let failures = 0;
@@ -115,16 +118,16 @@ for (const [height, weight, expected] of BMI_CASES) {
 }
 
 for (const [bmi, expected] of CATEGORY_CASES) {
-  check(`classifyBmi(${bmi})`, () => {
-    assert(typeof page.classifyBmi === 'function', 'not a top-level function');
-    const actual = page.classifyBmi(bmi);
+  check(`getCategory(${bmi})`, () => {
+    assert(typeof page.getCategory === 'function', 'not a top-level function');
+    const actual = page.getCategory(bmi);
     assert(actual === expected, `expected ${expected}, got ${actual}`);
   });
 }
 
 // Exactly 25, but floating point gives 24.999999999999996.
 check('160 cm / 64 kg is Overweight', () => {
-  const actual = page.classifyBmi(page.calculateBmi(160, 64));
+  const actual = page.getCategory(page.calculateBmi(160, 64));
   assert(actual === 'Overweight', `expected Overweight, got ${actual}`);
 });
 

@@ -12,7 +12,7 @@
       --line: #84938f;
       --accent: #0b6b5d;
       --accent-dark: #08493f;
-      --error: #b3261e;
+      --error: #c0392b;
     }
 
     * {
@@ -166,7 +166,7 @@
     // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
     // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
     // exactly 25, but computes as 24.999999999999996.
-    function classifyBmi(bmi) {
+    function getCategory(bmi) {
       const value = bmi + 1e-9;
       if (value < 18.5) return "Underweight";
       if (value < 25) return "Normal";
@@ -223,7 +223,7 @@
 
       const bmi = calculateBmi(Number(heightRaw), Number(weightRaw));
       document.getElementById("bmi-value").textContent = bmi.toFixed(1);
-      document.getElementById("bmi-category").textContent = classifyBmi(bmi);
+      document.getElementById("bmi-category").textContent = getCategory(bmi);
       errorEl.hidden = true;
       resultEl.hidden = false;
     });
