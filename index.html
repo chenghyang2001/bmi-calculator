@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BMI Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2b2a;
+      --muted: #556664;
+      --line: #84938f;
+      --accent: #0b6b5d;
+      --accent-dark: #08493f;
+      --error: #b3261e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      background: #e8efed;
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      width: 100%;
+      max-width: 24rem;
+      padding: 2rem;
+      background: #fff;
+      border-radius: 0.75rem;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+      line-height: 1.2;
+    }
+
+    .intro {
+      margin: 0 0 1.5rem;
+      color: var(--muted);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-weight: 600;
+    }
+
+    input {
+      display: block;
+      width: 100%;
+      margin-bottom: 1rem;
+      padding: 0.625rem 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 0.375rem;
+      color: inherit;
+      font: inherit;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.75rem;
+      border: 0;
+      border-radius: 0.375rem;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+    }
+
+    input:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #error {
+      margin: 1rem 0 0;
+      color: var(--error);
+    }
+
+    #result {
+      margin-top: 1.5rem;
+      text-align: center;
+    }
+
+    #result p {
+      margin: 0;
+    }
+
+    #bmi-value {
+      font-size: 3rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    #bmi-category {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>BMI Calculator</h1>
+    <p class="intro">Enter your height and weight to find your body mass index.</p>
+
+    <form id="bmi-form" novalidate>
+      <label for="height">Height (cm)</label>
+      <input id="height" name="height" type="text" inputmode="decimal" autocomplete="off">
+
+      <label for="weight">Weight (kg)</label>
+      <input id="weight" name="weight" type="text" inputmode="decimal" autocomplete="off">
+
+      <button id="calculate" type="submit">Calculate</button>
+    </form>
+
+    <p id="error" role="alert" hidden></p>
+
+    <div role="status">
+      <div id="result" hidden>
+        <p>Your BMI</p>
+        <p id="bmi-value"></p>
+        <p id="bmi-category"></p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Returns the unrounded BMI: kg / m^2.
+    function calculateBmi(heightCm, weightKg) {
+      const heightM = heightCm / 100;
+      return weightKg / (heightM * heightM);
+    }
+
+    // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
+    // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
+    // exactly 25, but computes as 24.999999999999996.
+    function classifyBmi(bmi) {
+      const value = bmi + 1e-9;
+      if (value < 18.5) return "Underweight";
+      if (value < 25) return "Normal";
+      if (value < 30) return "Overweight";
+      return "Obese";
+    }
+
+    // Returns an error message, or null when both raw strings are valid.
+    // Placeholder: the validation rules are added in a separate pull request.
+    function validateInputs(heightRaw, weightRaw) {
+      return null;
+    }
+
+    document.getElementById("bmi-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const heightRaw = document.getElementById("height").value;
+      const weightRaw = document.getElementById("weight").value;
+      const errorEl = document.getElementById("error");
+      const resultEl = document.getElementById("result");
+
+      const message = validateInputs(heightRaw, weightRaw);
+      if (message !== null) {
+        errorEl.textContent = message;
+        errorEl.hidden = false;
+        resultEl.hidden = true;
+        return;
+      }
+
+      const bmi = calculateBmi(Number(heightRaw), Number(weightRaw));
+      document.getElementById("bmi-value").textContent = bmi.toFixed(1);
+      document.getElementById("bmi-category").textContent = classifyBmi(bmi);
+      errorEl.hidden = true;
+      resultEl.hidden = false;
+    });
+  </script>
+</body>
+</html>
