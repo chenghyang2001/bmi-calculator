@@ -168,7 +168,7 @@
     // exactly 25, but computes as 24.999999999999996.
     function getCategory(bmi) {
       const value = bmi + 1e-9;
-      if (bmi <= 18.5) return "Underweight";
+      if (value < 18.5) return "Underweight";
       if (value < 25) return "Normal";
       if (value < 30) return "Overweight";
       return "Obese";
