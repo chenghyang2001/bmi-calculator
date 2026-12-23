@@ -163,8 +163,26 @@
     }
 
     // Returns an error message, or null when both raw strings are valid.
-    // Placeholder: the validation rules are added in a separate pull request.
     function validateInputs(heightRaw, weightRaw) {
+      const errors = [
+        validateField("Height", heightRaw),
+        validateField("Weight", weightRaw),
+      ].filter((message) => message !== null);
+
+      return errors.length > 0 ? errors.join(" ") : null;
+    }
+
+    function validateField(label, raw) {
+      const text = String(raw).trim();
+      if (text === "") return `${label} is required.`;
+
+      // Plain decimals only: Number() alone would also accept "0x10" and "1e3".
+      if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(text)) return `${label} must be a number.`;
+
+      const value = Number(text);
+      if (!Number.isFinite(value)) return `${label} must be a number.`;
+      if (value < 0) return `${label} cannot be negative.`;
+      if (value === 0) return `${label} must be greater than 0.`;
       return null;
     }
 
