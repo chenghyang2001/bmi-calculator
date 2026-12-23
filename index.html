@@ -82,6 +82,17 @@
       background: var(--accent-dark);
     }
 
+    button[type="reset"] {
+      margin-top: 0.75rem;
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--line);
+      color: var(--accent);
+    }
+
+    button[type="reset"]:hover {
+      background: #e8efed;
+    }
+
     input:focus-visible,
     button:focus-visible {
       outline: 3px solid var(--accent);
@@ -131,6 +142,7 @@
       <input id="weight" name="weight" type="text" inputmode="decimal" autocomplete="off">
 
       <button id="calculate" type="submit">Calculate</button>
+      <button id="reset-btn" type="reset">Reset</button>
     </form>
 
     <p id="error" role="alert" hidden></p>
@@ -214,6 +226,15 @@
       document.getElementById("bmi-category").textContent = classifyBmi(bmi);
       errorEl.hidden = true;
       resultEl.hidden = false;
+    });
+
+    // The browser empties the inputs itself; this clears what we rendered.
+    document.getElementById("bmi-form").addEventListener("reset", () => {
+      for (const id of ["error", "bmi-value", "bmi-category"]) {
+        document.getElementById(id).textContent = "";
+      }
+      document.getElementById("error").hidden = true;
+      document.getElementById("result").hidden = true;
     });
   </script>
 </body>
