@@ -162,17 +162,21 @@
       return "Obese";
     }
 
+    // Generous limits: they catch typos and wrong units, such as 1.7 for 1.7 m.
+    const HEIGHT_LIMITS = { min: 50, max: 300, unit: "cm" };
+    const WEIGHT_LIMITS = { min: 10, max: 650, unit: "kg" };
+
     // Returns an error message, or null when both raw strings are valid.
     function validateInputs(heightRaw, weightRaw) {
       const errors = [
-        validateField("Height", heightRaw),
-        validateField("Weight", weightRaw),
+        validateField("Height", heightRaw, HEIGHT_LIMITS),
+        validateField("Weight", weightRaw, WEIGHT_LIMITS),
       ].filter((message) => message !== null);
 
       return errors.length > 0 ? errors.join(" ") : null;
     }
 
-    function validateField(label, raw) {
+    function validateField(label, raw, { min, max, unit }) {
       const text = String(raw).trim();
       if (text === "") return `${label} is required.`;
 
@@ -183,6 +187,9 @@
       if (!Number.isFinite(value)) return `${label} must be a number.`;
       if (value < 0) return `${label} cannot be negative.`;
       if (value === 0) return `${label} must be greater than 0.`;
+      if (value < min || value > max) {
+        return `${label} must be between ${min} and ${max} ${unit}.`;
+      }
       return null;
     }
 
