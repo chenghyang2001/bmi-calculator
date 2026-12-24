@@ -22,6 +22,8 @@ node tools/layout/check.mjs --screenshots <資料夾>
 
 它用 Chromium 開啟 `index.html`，在每種螢幕尺寸操作一次所有功能，每一步都量測有沒有橫向捲動、超出邊界、被切掉、重疊或太小的按鈕。`--screenshots` 可省略。exit 0 是通過，1 是失敗，2 是缺 Playwright 或瀏覽器而沒有執行（`NOT RUN`），不可當成通過。Playwright 只是開發工具，`tools/run-checks.mjs` 不需要它。
 
+每天的健康檢查是 `node tools/health-check.mjs`：跑上面兩項檢查，再和基準版本比搜尋速度。exit 0 是健康，1 是退步，2 是有項目沒跑，不可當成健康。基準、門檻與排程的規則在 `docs/health-check.md`。
+
 ## 架構
 
 | 路徑 | 內容 |
@@ -44,6 +46,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 | `tests/helpers/random.mjs` | 固定種子的亂數產生器，以及強制至少 200 輪的 `rounds()` |
 | `tools/run-checks.mjs` | 統一檢查指令 |
 | `tools/layout/` | 版面檢查：`check.mjs` 是操作流程與螢幕尺寸，`measure.mjs` 是在頁面內執行的版面判斷，套件版本固定在 `package-lock.json` |
+| `tools/health-check.mjs`、`tools/health-baseline.json` | 每日健康檢查與它的基準；測試或版面步驟變多時調高基準與 `tests/health-check.test.mjs` 的下限，不可為了通過而調低 |
 | `tools/bench-search.mjs`、`docs/search-performance.md` | 5 萬筆紀錄逐字搜尋的量測指令（需要 Playwright，不在統一檢查內）與結果 |
 | `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml`。版面檢查另有 `layout.yml` |
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
