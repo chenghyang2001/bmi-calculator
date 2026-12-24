@@ -71,6 +71,10 @@ const violations = [
   ['full conversation in the public log (PR #15)', WORKFLOW, replace('show_full_output: "false"', 'show_full_output: "true"'), 'ai-review', 'the full conversation stays out'],
   ['verdict that never fails (PR #15)', WORKFLOW, replace('run: node tools/ai-review-verdict.mjs', 'run: node tools/ai-review-verdict.mjs || true'), 'ai-review', 'ends with the verdict'],
 
+  // Health check
+  ['a check that did not run counted as healthy', 'tools/health-check.mjs', replace('return { code: 2,', 'return { code: 0,'), 'health-check', 'healthy only when everything ran'],
+  ['fewer tests than the baseline counted as healthy', 'tools/health-check.mjs', replace('tests < baseline.tests ? WORSE', 'tests < 0 ? WORSE'), 'health-check', 'fewer tests than the baseline'],
+
   // Behavior
   ['BMI rounded with toFixed', 'src/bmi.js', replace('function formatBmi(bmi) {', 'function formatBmi(bmi) { return bmi.toFixed(1);'), 'bmi', 'formatBmi'],
   ['Reset keeps an unsaved note (PR #12)', 'src/records-panel.js', replace('element("bmi-form").addEventListener("reset"', 'element("bmi-form").addEventListener("never"'), 'records-page', 'Reset discards a note'],
@@ -96,7 +100,7 @@ const testFiles = readdirSync(join(root, 'tests'), { recursive: true })
   .filter((name) => name.endsWith('.test.mjs') && name !== 'violations.test.mjs');
 
 const copyRepository = (folder) => {
-  for (const name of ['.github', 'index.html', 'src', 'tests', 'tools/ai-review-diff.mjs', 'tools/ai-review-verdict.mjs', 'tools/run-checks.mjs']) {
+  for (const name of ['.github', 'index.html', 'src', 'tests', 'tools/ai-review-diff.mjs', 'tools/ai-review-verdict.mjs', 'tools/health-check.mjs', 'tools/run-checks.mjs']) {
     cpSync(join(root, name), join(folder, name), { recursive: true });
   }
 };
