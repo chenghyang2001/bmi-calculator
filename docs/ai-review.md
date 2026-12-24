@@ -1,0 +1,55 @@
+# PR 流水線與 AI 審查
+
+每個 PR 會跑三個各自獨立的 workflow，其中一個失敗不會影響另外兩個：
+
+| Workflow | 檔案 | 做什麼 |
+| --- | --- | --- |
+| Test | `.github/workflows/check.yml` | `node tools/run-checks.mjs`，推到 `main` 時也會跑 |
+| 安全審查 | `.github/workflows/security-review.yml` | 用 `anthropics/claude-code-action` 審查安全 |
+| 隱私審查 | `.github/workflows/privacy-review.yml` | 用 `anthropics/claude-code-action` 審查隱私 |
+
+兩個審查只差在審查重點，共用的步驟寫在 `ai-review.yml`，由 `tools/ai-review-verdict.mjs` 判定結果。
+
+## 怎麼看結果
+
+每個審查在 PR 的檢查列表有兩列，只有第二列才是審查結果：
+
+| 情況 | 前置檢查（不是審查結果） | 第二列 |
+| --- | --- | --- |
+| 沒有 secret，或 PR 來自 fork | 綠色，附「略過，未審查」警告 | 灰色 Skipped，**沒有審查** |
+| 審查通過 | 綠色 | 「審查結論」綠色 |
+| 有 high 或 medium 發現，或審查者判定不通過 | 綠色 | 「審查結論」紅色 |
+| 審查出錯、逾時、沒有輸出、格式不對或前後矛盾 | 綠色 | 「審查結論」紅色 |
+
+- Actions 頁的執行列表看的是整個 workflow：審查被略過時，那裡仍會打綠勾，因為前置檢查成功了。請以 PR 的檢查列表或執行頁的摘要為準。
+- GitHub 把 Skipped 當成不擋合併。就算把「審查結論」設為必要檢查，沒有 secret 時也擋不住，仍需要獨立審查。
+- 發現寫在執行頁的摘要，不會留言在 PR，這樣 workflow 就不需要寫入權限。
+
+## 設定 secret
+
+只能由 repo 擁有者做，需要 Claude 付費訂閱：
+
+1. 在自己的電腦執行 `claude setup-token`，在瀏覽器同意後，複製終端機顯示的 token。它的效期是一年。
+2. 開啟 repo 的 Settings → Secrets and variables → Actions → New repository secret。
+3. Name 填 `CLAUDE_CODE_OAUTH_TOKEN`，Secret 貼上 token，按 Add secret。
+4. 到任一個開著的 PR 重跑「安全審查」與「隱私審查」（Re-run all jobs），確認出現「審查結論」。
+
+token 只貼在第 3 步的欄位，不要放進程式碼、PR 或聊天。不要改用 `ANTHROPIC_API_KEY`，測試會擋掉。審查用量算在該 Claude 帳號的訂閱額度。
+
+## 安全設計
+
+PR 的內容一律當成不受信任的輸入。
+
+- 用 `pull_request` 而不是 `pull_request_target`，所以 fork 的 PR 拿不到 secret，結果是「略過，未審查」。
+- 權限只有 `contents: read`。用 job 自己的唯讀 token，不安裝 GitHub App，也不需要 `id-token`。
+- Claude 只有 Read、Grep、Glob 三個工具，並以 `--restricted` 限制在 checkout 目錄內：不能執行指令、寫檔或連網，也不載入 PR 帶來的設定。審查期間不執行 PR 的程式。
+- action 固定到 commit SHA，完整對話不寫進公開的執行紀錄。
+- 審查文字輸出前會移除控制字元與 workflow 指令寫法，並放在程式碼區塊裡。
+
+`tests/ai-review.test.mjs` 會檢查判定規則，以及 SHA、權限、觸發事件和工具清單。
+
+## 限制
+
+- prompt injection 只能降低，不能根除。PR 裡的文字仍可能誤導審查者給出通過，所以綠燈是輔助，不是保證。
+- `pull_request` 用的是 PR 版本的 workflow。能推分支到這個 repo 的人可以在自己的 PR 改掉審查規則，也能取得 secret。改到 `.github/` 或 `tools/ai-review-verdict.mjs` 的 PR 要另外由人或獨立討論串審查。
+- 有 secret 時的實際審查還沒有在 GitHub 上執行過。設定後第一次執行要確認它真的能完成，並檢查結論是否合理。
