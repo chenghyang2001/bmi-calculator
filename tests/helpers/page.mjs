@@ -17,7 +17,8 @@ export function readPage() {
   const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
   const ids = [...markup.matchAll(/<[a-z][^>]*?\sid\s*=\s*["']?([^"'\s>]+)/gi)]
     .map((match) => match[1]);
-  return { markup, ids, scripts };
+  const scriptTagCount = (html.match(/<script\b/gi) ?? []).length;
+  return { markup, ids, scripts, scriptTagCount };
 }
 
 // Runs the page scripts in order. Only ids present in the markup resolve, so

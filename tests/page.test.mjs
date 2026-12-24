@@ -10,7 +10,7 @@ const REQUIRED_IDS = [
 ];
 
 describe('markup', () => {
-  const { markup, ids, scripts } = readPage();
+  const { markup, ids, scripts, scriptTagCount } = readPage();
 
   for (const id of REQUIRED_IDS) {
     test(`exactly one element #${id}`, () => {
@@ -25,11 +25,22 @@ describe('markup', () => {
     assert.equal(matches.length, 1);
   });
 
+  // Until the scripts have loaded, Calculate submits the form natively. A named
+  // field would then put the user's height or weight in the URL.
+  test('no form field has a name, so a native submit sends no values', () => {
+    const fields = markup.match(/<(input|select|textarea|button)\b[^>]*>/gi) ?? [];
+    assert.ok(fields.length > 0, 'found no form fields');
+    assert.deepEqual(fields.filter((tag) => /\sname\s*=/i.test(tag)), []);
+  });
+
   test('scripts are local classic scripts, so the page works from file://', () => {
-    for (const { attributes, src } of scripts) {
-      assert.doesNotMatch(attributes, /\stype\s*=\s*["']?module/i);
-      if (src !== null) assert.doesNotMatch(src, /^([a-z][a-z0-9+.-]*:|\/)/i);
+    // Allow exact forms only: patterns that look for bad URLs miss odd spellings
+    // such as <script/src=...> or a space before https://.
+    for (const { attributes } of scripts) {
+      assert.match(attributes, /^( src="src\/[\w-]+\.js")?$/);
     }
+    // Every opening tag was parsed above, including any without a closing tag.
+    assert.equal(scripts.length, scriptTagCount);
   });
 });
 

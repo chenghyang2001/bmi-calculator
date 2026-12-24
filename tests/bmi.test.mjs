@@ -80,6 +80,16 @@ describe('validateInputs', () => {
   }
 });
 
+describe('very long input', () => {
+  // An ambiguous number pattern backtracks quadratically: this took over 10 s.
+  test('100,000 digits followed by a letter is rejected quickly', () => {
+    const start = performance.now();
+    assert.equal(validateInputs(`${'1'.repeat(100_000)}x`, '65'), 'Height must be a number.');
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 1000, `took ${Math.round(elapsed)} ms`);
+  });
+});
+
 describe('evaluateInputs', () => {
   test('returns the BMI, its one-decimal text and its category', () => {
     assert.deepEqual(evaluateInputs(' 170 ', '65'), {

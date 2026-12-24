@@ -1,8 +1,8 @@
 // The single check command, used locally and in CI:
 //   node tools/run-checks.mjs
 //
-// Runs every tests/*.test.mjs file with Node's built-in test runner. To add a
-// check, add a file there; nothing here needs to change.
+// Runs every *.test.mjs file under tests/ with Node's built-in test runner. To
+// add a check, add a file there; nothing here needs to change.
 // Exits 1 on any failure, and also when a test is skipped or marked todo, or
 // when a file contains no tests, so a green run means everything really ran.
 import { readdirSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { spec } from 'node:test/reporters';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const testsDir = join(root, 'tests');
-const files = readdirSync(testsDir)
+const files = readdirSync(testsDir, { recursive: true })
   .filter((name) => name.endsWith('.test.mjs'))
   .sort()
   .map((name) => join(testsDir, name));

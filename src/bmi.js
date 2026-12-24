@@ -40,7 +40,8 @@ const Bmi = (() => {
     if (text === "") return `${label} is required.`;
 
     // Plain decimals only: Number() alone would also accept "0x10" and "1e3".
-    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(text)) return `${label} must be a number.`;
+    // Digits can match in only one way, so very long input stays fast.
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return `${label} must be a number.`;
 
     const value = Number(text);
     if (!Number.isFinite(value)) return `${label} must be a number.`;

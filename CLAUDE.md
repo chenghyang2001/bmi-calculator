@@ -24,6 +24,7 @@ node tools/run-checks.mjs
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
 - `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
+- `index.html` 載入 script 只能寫成 `<script src="src/檔名.js">`，測試會擋掉其他寫法，包括外部網址。
 - 假 DOM 只支援頁面目前用到的功能。頁面用到新的瀏覽器 API 時，在 `tests/helpers/page.mjs` 補上。
 
 ## 新增檢查
@@ -46,3 +47,4 @@ node tools/run-checks.mjs
 - 同一個錯誤連續三次沒有進步就停下回報。
 - 寫程式的人不可審查自己的 PR；安全與隱私各由獨立的審查者審查。
 - 不加執行期依賴。身高、體重只留在瀏覽器，不可傳到外部。
+- 表單欄位只用 `id`，不可加 `name`：script 載入前按 Calculate 會觸發瀏覽器原生送出，有 `name` 的值會出現在網址上。
