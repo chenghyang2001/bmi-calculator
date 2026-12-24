@@ -125,7 +125,8 @@ const RecordsPanel = (() => {
     element("record-form").hidden = false;
   }
 
-  // Call this whenever the result is hidden.
+  // Call this when the result is hidden, except on Reset, which is handled here.
+  // Keeps the note: the user may only be correcting the height or weight.
   function withdraw() {
     offered = null;
     element("record-form").hidden = true;
@@ -210,6 +211,11 @@ const RecordsPanel = (() => {
 
   element("record-note").maxLength = Records.MAX_NOTE_LENGTH;
   element("record-form").addEventListener("submit", saveOffered);
+  // The note is outside #bmi-form, so the browser does not empty it on Reset.
+  element("bmi-form").addEventListener("reset", () => {
+    element("record-note").value = "";
+    withdraw();
+  });
   element("records-search").addEventListener("input", render);
   element("records-import").addEventListener("click", () => element("records-file").click());
   element("records-file").addEventListener("change", importFile);

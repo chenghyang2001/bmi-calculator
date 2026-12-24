@@ -50,6 +50,17 @@ describe('saving', () => {
     assert.equal(shown(page).length, 1);
   });
 
+  test('Reset discards a note that was not saved', () => {
+    const page = loadPage();
+    calculate(page, '170', '65');
+    page.element('record-note').value = 'private draft';
+    page.element('bmi-form').dispatch('reset');
+    assert.equal(page.element('record-note').value, '');
+    calculate(page, '180', '80');
+    page.element('record-form').dispatch('submit');
+    assert.equal(shown(page)[0].length, 3); // BMI, date and size, but no note
+  });
+
   test('imperial input is stored in cm and kg, even after switching units', () => {
     const storage = fakeStorage();
     const page = loadPage({ storage });
