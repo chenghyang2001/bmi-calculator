@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { loadPage } from './helpers/page.mjs';
 
+const MIN_QUESTIONS = 42; // raise it when adding questions; never lower it
+
 const cases = JSON.parse(readFileSync(new URL('eval-cases.json', import.meta.url), 'utf8'));
 
 // What the user sees: a hidden element counts as showing nothing.
@@ -32,6 +34,10 @@ describe('fixed eval', () => {
       assert.deepEqual(askPage({ height, weight }), answer);
     });
   }
+
+  test(`there are at least ${MIN_QUESTIONS} questions`, () => {
+    assert.ok(cases.length >= MIN_QUESTIONS, `only ${cases.length} questions`);
+  });
 
   test('eval ids are unique, and there are questions with a result and with an error', () => {
     assert.equal(new Set(cases.map(({ id }) => id)).size, cases.length);

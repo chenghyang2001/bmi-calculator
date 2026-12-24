@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import Units from '../src/units.js';
 import { loadPage, readPage } from './helpers/page.mjs';
-import { createRandom } from './helpers/random.mjs';
+import { createRandom, rounds } from './helpers/random.mjs';
 
 const SEED = 20261224;
-const ROUNDS = 1000; // per property; never go below 200
+const ROUNDS = 1000; // per property
 
 const HEIGHT_RANGE = 'Height must be between 1 ft 7.7 in and 9 ft 10.1 in.';
 const WEIGHT_RANGE = 'Weight must be between 22.1 and 1433 lb.';
@@ -176,7 +176,7 @@ describe('properties of units', () => {
   function property(name, check) {
     test(name, (t) => {
       const random = createRandom(SEED);
-      for (let round = 0; round < ROUNDS; round += 1) {
+      for (const round of rounds(ROUNDS)) {
         const inputs = [];
         try {
           check(random, (...values) => inputs.push(...values));

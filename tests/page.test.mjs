@@ -1,8 +1,11 @@
 // Checks index.html: required elements, local-only scripts, and that the page
 // is wired to src/bmi.js.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { loadPage, readPage } from './helpers/page.mjs';
+
+const srcDir = new URL('../src/', import.meta.url);
 
 const REQUIRED_IDS = [
   'bmi-form', 'height', 'weight', 'calculate',
@@ -10,7 +13,7 @@ const REQUIRED_IDS = [
 ];
 
 describe('markup', () => {
-  const { markup, ids, scripts, scriptTagCount } = readPage();
+  const { html, markup, ids, scripts, scriptTagCount } = readPage();
 
   for (const id of REQUIRED_IDS) {
     test(`exactly one element #${id}`, () => {
@@ -31,6 +34,18 @@ describe('markup', () => {
     const fields = markup.match(/<(input|select|textarea|button)\b[^>]*>/gi) ?? [];
     assert.ok(fields.length > 0, 'found no form fields');
     assert.deepEqual(fields.filter((tag) => /\sname\s*=/i.test(tag)), []);
+
+    // Also looks at the whole page, not only at single tags, so that no odd way to
+    // write a tag gets past it. Only the viewport <meta>, exactly as is, has a name.
+    const rest = markup.replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '');
+    assert.doesNotMatch(rest, /(?<![\w-])name\s*=/i);
+  });
+
+  // The checks read index.html with regular expressions. A browser ignores these in
+  // some places and not in others, so they could hide something from the checks.
+  test('index.html has no comments, and no tags inside a script', () => {
+    assert.doesNotMatch(html, /<!--/);
+    for (const { code } of scripts) assert.doesNotMatch(code, /<[a-z/!]/i);
   });
 
   test('scripts are local classic scripts, so the page works from file://', () => {
@@ -41,6 +56,16 @@ describe('markup', () => {
     }
     // Every opening tag was parsed above, including any without a closing tag.
     assert.equal(scripts.length, scriptTagCount);
+  });
+
+  // Notes, imported files and localStorage are untrusted. The scripts show them
+  // with textContent only, so nothing may turn text into HTML or code.
+  test('no script turns text into HTML or code', () => {
+    const files = readdirSync(srcDir).filter((name) => name.endsWith('.js'));
+    const code = [...scripts.map((script) => script.code), ...files.map((name) => readFileSync(new URL(name, srcDir), 'utf8'))];
+    for (const text of code) {
+      assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|setHTML|document\.write|createContextualFragment|DOMParser|srcdoc|\beval\b|\bFunction\s*\(/);
+    }
   });
 });
 
