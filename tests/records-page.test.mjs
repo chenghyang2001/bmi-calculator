@@ -1,0 +1,214 @@
+// Tests for the saved measurements on the page: src/records-panel.js wired to
+// index.html and localStorage.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { fakeStorage, loadPage } from './helpers/page.mjs';
+
+const KEY = 'bmi-calculator.records';
+const HEADER = 'date,height_cm,weight_kg,note';
+
+function calculate(page, height, weight) {
+  page.element('height').value = height;
+  page.element('weight').value = weight;
+  page.element('bmi-form').dispatch('submit');
+}
+
+function save(page, height, weight, note = '') {
+  calculate(page, height, weight);
+  page.element('record-note').value = note;
+  return page.element('record-form').dispatch('submit');
+}
+
+async function importBytes(page, bytes, size = bytes.length) {
+  const input = page.element('records-file');
+  input.files = [{ size, arrayBuffer: async () => bytes }];
+  input.dispatch('change');
+  await new Promise((resolve) => { setImmediate(resolve); });
+}
+const importText = (page, text) => importBytes(page, new TextEncoder().encode(text));
+
+const shown = (page) => page.element('records-list').children
+  .map((item) => item.children.map(({ textContent }) => textContent));
+const text = (page, id) => (page.element(id).hidden ? '' : page.element(id).textContent);
+
+describe('saving', () => {
+  test('Save keeps the measurement and note across a reload', () => {
+    const storage = fakeStorage();
+    const event = save(loadPage({ storage }), '170', '65', 'after lunch');
+    assert.equal(event.defaultPrevented, true);
+
+    const [[bmi, date, size, note], ...others] = shown(loadPage({ storage }));
+    assert.deepEqual([bmi, size, note], ['22.5 Normal', '170 cm, 65 kg', 'after lunch']);
+    assert.match(date, /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+    assert.equal(others.length, 0);
+  });
+
+  test('Reset clears the form but keeps saved measurements', () => {
+    const page = loadPage();
+    save(page, '170', '65');
+    page.element('bmi-form').dispatch('reset');
+    assert.equal(shown(page).length, 1);
+  });
+
+  test('nothing is stored before Save is pressed', () => {
+    const storage = fakeStorage();
+    calculate(loadPage({ storage }), '170', '65');
+    assert.equal(storage.getItem(KEY), null);
+  });
+
+  test('Save is offered only while a result is shown', () => {
+    const page = loadPage();
+    const form = page.element('record-form');
+    const hideAgain = [
+      () => calculate(page, '1.7', '65'),
+      () => page.element('height').dispatch('input'),
+      () => page.element('bmi-form').dispatch('reset'),
+      () => form.dispatch('submit'),
+    ];
+    for (const hide of hideAgain) {
+      calculate(page, '170', '65');
+      assert.equal(form.hidden, false);
+      hide();
+      assert.equal(form.hidden, true, String(hide));
+    }
+  });
+
+  test('a note that is too long is refused and can be corrected', () => {
+    const page = loadPage();
+    save(page, '170', '65', 'x'.repeat(201));
+    assert.equal(text(page, 'records-error'), 'Note must be at most 200 characters.');
+    assert.equal(page.element('record-form').hidden, false);
+    assert.equal(shown(page).length, 0);
+  });
+
+  test('a measurement saved in another tab is kept and shown', () => {
+    const storage = fakeStorage();
+    const [first, second] = [loadPage({ storage }), loadPage({ storage })];
+    save(first, '170', '65', 'one');
+    save(second, '170', '66', 'two');
+    first.window.dispatch('storage', { key: KEY });
+    assert.equal(shown(first).length, 2);
+    assert.equal(shown(second).length, 2);
+  });
+});
+
+describe('storage problems', () => {
+  test('full storage is reported and the measurement is not listed', () => {
+    const page = loadPage({ storage: { ...fakeStorage(), setItem() { throw new Error('QuotaExceededError'); } } });
+    save(page, '170', '65');
+    assert.match(text(page, 'records-error'), /^Nothing was saved/);
+    assert.equal(shown(page).length, 0);
+  });
+
+  test('the calculator works when storage is blocked', () => {
+    const blocked = () => { throw new Error('SecurityError'); };
+    const page = loadPage({ storage: { getItem: blocked, setItem: blocked, removeItem: blocked } });
+    assert.match(text(page, 'records-error'), /does not allow/);
+    calculate(page, '170', '65');
+    assert.equal(text(page, 'bmi-value'), '22.5');
+  });
+
+  test('unreadable data is never overwritten, only deleted on request', () => {
+    const storage = fakeStorage({ [KEY]: '{"version":2}' });
+    const page = loadPage({ storage });
+    save(page, '170', '65');
+    assert.match(text(page, 'records-error'), /could not be read/);
+    assert.equal(storage.getItem(KEY), '{"version":2}');
+
+    assert.equal(page.element('records-delete').hidden, false);
+    page.element('records-delete').click();
+    save(page, '170', '65');
+    assert.equal(shown(page).length, 1);
+  });
+});
+
+describe('search and delete', () => {
+  test('typing filters the list and shows how many match', () => {
+    const page = loadPage();
+    save(page, '170', '65', 'morning');
+    save(page, '170', '66', 'evening');
+    page.element('records-search').value = 'MORN';
+    page.element('records-search').dispatch('input');
+    assert.deepEqual(shown(page).map((item) => item.at(-1)), ['morning']);
+    assert.equal(text(page, 'records-count'), '1 of 2 measurements match.');
+  });
+
+  test('a long list shows the newest 100', async () => {
+    const page = loadPage();
+    const rows = Array.from({ length: 1234 }, (_, index) => `2026-12-24,170,${10 + index / 10},`);
+    await importText(page, [HEADER, ...rows].join('\n'));
+    assert.equal(shown(page).length, 100);
+    assert.equal(text(page, 'records-count'), '1,234 measurements, newest 100 shown.');
+  });
+
+  test('Delete all empties the storage, but only after confirmation', () => {
+    const storage = fakeStorage();
+    save(loadPage({ storage }), '170', '65');
+
+    const refused = loadPage({ storage, confirm: () => false });
+    refused.element('records-delete').click();
+    assert.equal(shown(refused).length, 1);
+    assert.notEqual(storage.getItem(KEY), null);
+
+    const confirmed = loadPage({ storage });
+    confirmed.element('records-delete').click();
+    assert.equal(shown(confirmed).length, 0);
+    assert.equal(storage.getItem(KEY), null);
+    assert.equal(text(confirmed, 'records-count'), 'No saved measurements yet.');
+  });
+});
+
+describe('CSV files', () => {
+  test('an exported file restores the same list in an empty browser', async () => {
+    const page = loadPage();
+    save(page, '170,5', '65', '=1+1, "早餐"');
+    save(page, '160', '64');
+    page.element('records-export').click();
+    const [{ name, blob }] = page.downloads;
+    assert.equal(name, 'bmi-measurements.csv');
+
+    const other = loadPage();
+    await importBytes(other, new Uint8Array(await blob.arrayBuffer()));
+    assert.equal(text(other, 'records-message'), 'Imported 2 measurements.');
+    assert.deepEqual(shown(other), shown(page));
+  });
+
+  test('good rows are imported, and each bad row is listed', async () => {
+    const page = loadPage();
+    await importText(page, `${HEADER}\n2026-12-24,170,65,ok\n2026-12-24,170,,\nsoon,170,65,`);
+    assert.equal(text(page, 'records-message'), 'Imported 1 measurement.');
+    assert.equal(text(page, 'records-error'), '2 rows could not be imported:');
+    assert.deepEqual(page.element('records-row-errors').children.map(({ textContent }) => textContent), [
+      'Row 3: Weight is required.',
+      'Row 4: Date must be a real date like 2026-12-24 09:35.',
+    ]);
+
+    // The corrected file can be imported as a whole.
+    await importText(page, `${HEADER}\n2026-12-24,170,65,ok\n2026-12-24,170,66,`);
+    assert.equal(text(page, 'records-message'), 'Imported 1 measurement. Skipped 1 already saved.');
+    assert.equal(text(page, 'records-error'), '');
+    assert.equal(page.element('records-row-errors').hidden, true);
+  });
+
+  test('HTML in a note stays text', async () => {
+    const page = loadPage();
+    const note = '<img src=x onerror=alert(1)>';
+    await importText(page, `${HEADER}\n2026-12-24,170,65,${note}`);
+    assert.equal(shown(page)[0].at(-1), note);
+  });
+
+  const refusedFiles = [
+    ['without the needed columns', new TextEncoder().encode('hello'), undefined, /^The first row must name the columns/],
+    ['that is not UTF-8', new Uint8Array([0xA6, 0xAD]), undefined, /CSV UTF-8/], // 早 in Big5
+    ['over 10 MB', new Uint8Array(), 10 * 1024 * 1024 + 1, /larger than 10 MB/],
+  ];
+  for (const [name, bytes, size, message] of refusedFiles) {
+    test(`a file ${name} is refused and changes nothing`, async () => {
+      const storage = fakeStorage();
+      const page = loadPage({ storage });
+      await importBytes(page, bytes, size);
+      assert.match(text(page, 'records-error'), message);
+      assert.equal(storage.getItem(KEY), null);
+    });
+  }
+});

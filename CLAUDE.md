@@ -17,6 +17,8 @@ node tools/run-checks.mjs
 | 路徑 | 內容 |
 | --- | --- |
 | `src/bmi.js` | 計算、分類、輸入驗證。全是純函式，不碰 DOM、儲存或網路 |
+| `src/records.js` | 測量紀錄的驗證、搜尋、CSV 與儲存格式。全是純函式 |
+| `src/records-panel.js`、`src/records.css` | 測量紀錄區塊：接畫面、`localStorage`、檔案匯入匯出 |
 | `index.html` | 畫面、樣式，以及把表單接到 `Bmi.evaluateInputs()` 的程式 |
 | `tests/*.test.mjs` | 測試，用 Node 內建的 `node:test` |
 | `tests/properties.test.mjs` | 性質測試：固定種子亂數，每項性質 1000 輪（不可低於 200） |
@@ -42,6 +44,10 @@ node tools/run-checks.mjs
 - `getCategory` 的 `1e-9` 容差是必要的：160 cm／64 kg 剛好是 25，浮點數卻算成 24.999999999999996，必須是 Overweight。
 - 可接受範圍（含端點）：身高 50–300 cm、體重 10–650 kg。
 - 介面文字用英文。
+- 測量紀錄一律以公制儲存與匯出，只存日期、身高、體重、備註；BMI 與分類每次重算，匯入時忽略 CSV 裡的這兩欄。
+- CSV 匯入：好的列照收，壞的列逐列報錯，已存在的相同紀錄略過，所以修正後的檔案可以整份再匯入。
+- CSV 匯出會在可能被試算表當成公式的備註前加 `'`，匯入時還原。備註與匯入內容不受信任，只能用 `textContent` 顯示。
+- 讀不懂的既有紀錄不可覆寫，只有使用者按 Delete all 才刪除。
 
 ## 規則
 
