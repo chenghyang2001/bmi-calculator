@@ -195,6 +195,8 @@ async function checkScreen(browser, { name, width, height, phone = false, textSi
   page.on('request', (request) => {
     if (!/^(file|blob|data):/.test(request.url())) failures.push(`request to the network: ${request.url()}`);
   });
+  // A WebSocket does not raise a request event.
+  page.on('websocket', (socket) => failures.push(`WebSocket to the network: ${socket.url()}`));
 
   let steps = 0;
   let current = 'opening the page';

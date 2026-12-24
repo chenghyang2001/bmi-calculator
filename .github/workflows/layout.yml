@@ -16,7 +16,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # The versions and checksums are fixed in tools/layout/package-lock.json.
+      # package-lock.json fixes the version and checksum of the npm packages only.
+      # The browser that Playwright downloads is not verified with a checksum, so
+      # never give this job secrets or write permissions.
       - name: Install Playwright
         run: |
           npm ci --prefix tools/layout --ignore-scripts --no-audit --no-fund

@@ -28,7 +28,8 @@ const Units = ((Bmi) => {
     const feet = Bmi.parseNumber(feetText);
     const inches = Bmi.parseNumber(inchesText);
     // People write 5'11" as 5.11, which as a decimal would be 5 ft 1.3 in.
-    if (!Number.isInteger(feet)) {
+    // Hundreds of digits become Infinity: out of range, not a fraction.
+    if (Number.isFinite(feet) && !Number.isInteger(feet)) {
       return failure("Height (ft) must be a whole number. Enter the rest in inches.");
     }
     if (feet > 0 && inches >= INCHES_PER_FOOT) return failure("Height (in) must be less than 12.");
