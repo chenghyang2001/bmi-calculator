@@ -136,10 +136,10 @@
 
     <form id="bmi-form" novalidate>
       <label for="height">Height (cm)</label>
-      <input id="height" name="height" type="text" inputmode="decimal" autocomplete="off">
+      <input id="height" type="text" inputmode="decimal" autocomplete="off">
 
       <label for="weight">Weight (kg)</label>
-      <input id="weight" name="weight" type="text" inputmode="decimal" autocomplete="off">
+      <input id="weight" type="text" inputmode="decimal" autocomplete="off">
 
       <button id="calculate" type="submit">Calculate</button>
       <button id="reset-btn" type="reset">Reset</button>
@@ -156,55 +156,8 @@
     </div>
   </main>
 
+  <script src="src/bmi.js"></script>
   <script>
-    // Returns the unrounded BMI: kg / m^2.
-    function calculateBmi(heightCm, weightKg) {
-      const heightM = heightCm / 100;
-      return weightKg / (heightM * heightM);
-    }
-
-    // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
-    // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
-    // exactly 25, but computes as 24.999999999999996.
-    function getCategory(bmi) {
-      const value = bmi + 1e-9;
-      if (value < 18.5) return "Underweight";
-      if (value < 25) return "Normal";
-      if (value < 30) return "Overweight";
-      return "Obese";
-    }
-
-    // Generous limits: they catch typos and wrong units, such as 1.7 for 1.7 m.
-    const HEIGHT_LIMITS = { min: 50, max: 300, unit: "cm" };
-    const WEIGHT_LIMITS = { min: 10, max: 650, unit: "kg" };
-
-    // Returns an error message, or null when both raw strings are valid.
-    function validateInputs(heightRaw, weightRaw) {
-      const errors = [
-        validateField("Height", heightRaw, HEIGHT_LIMITS),
-        validateField("Weight", weightRaw, WEIGHT_LIMITS),
-      ].filter((message) => message !== null);
-
-      return errors.length > 0 ? errors.join(" ") : null;
-    }
-
-    function validateField(label, raw, { min, max, unit }) {
-      const text = String(raw).trim();
-      if (text === "") return `${label} is required.`;
-
-      // Plain decimals only: Number() alone would also accept "0x10" and "1e3".
-      if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(text)) return `${label} must be a number.`;
-
-      const value = Number(text);
-      if (!Number.isFinite(value)) return `${label} must be a number.`;
-      if (value < 0) return `${label} cannot be negative.`;
-      if (value === 0) return `${label} must be greater than 0.`;
-      if (value < min || value > max) {
-        return `${label} must be between ${min} and ${max} ${unit}.`;
-      }
-      return null;
-    }
-
     document.getElementById("bmi-form").addEventListener("submit", (event) => {
       event.preventDefault();
 
@@ -213,17 +166,16 @@
       const errorEl = document.getElementById("error");
       const resultEl = document.getElementById("result");
 
-      const message = validateInputs(heightRaw, weightRaw);
-      if (message !== null) {
-        errorEl.textContent = message;
+      const outcome = Bmi.evaluateInputs(heightRaw, weightRaw);
+      if (!outcome.ok) {
+        errorEl.textContent = outcome.error;
         errorEl.hidden = false;
         resultEl.hidden = true;
         return;
       }
 
-      const bmi = calculateBmi(Number(heightRaw), Number(weightRaw));
-      document.getElementById("bmi-value").textContent = bmi.toFixed(1);
-      document.getElementById("bmi-category").textContent = getCategory(bmi);
+      document.getElementById("bmi-value").textContent = outcome.bmiText;
+      document.getElementById("bmi-category").textContent = outcome.category;
       errorEl.hidden = true;
       resultEl.hidden = false;
     });

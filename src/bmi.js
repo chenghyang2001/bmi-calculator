@@ -1,0 +1,77 @@
+// BMI core logic: pure functions, no DOM, no storage, no network.
+//
+// This is a classic script on purpose. Browsers refuse to load ES modules from
+// file://, and the page must work when index.html is opened directly.
+// In the browser it defines the global `Bmi`; in Node, import or require it.
+const Bmi = (() => {
+  // Returns the unrounded BMI: kg / m^2.
+  function calculateBmi(heightCm, weightKg) {
+    const heightM = heightCm / 100;
+    return weightKg / (heightM * heightM);
+  }
+
+  // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
+  // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
+  // exactly 25, but computes as 24.999999999999996.
+  function getCategory(bmi) {
+    const value = bmi + 1e-9;
+    if (value < 18.5) return "Underweight";
+    if (value < 25) return "Normal";
+    if (value < 30) return "Overweight";
+    return "Obese";
+  }
+
+  // Generous limits: they catch typos and wrong units, such as 1.7 for 1.7 m.
+  const HEIGHT_LIMITS = Object.freeze({ min: 50, max: 300, unit: "cm" });
+  const WEIGHT_LIMITS = Object.freeze({ min: 10, max: 650, unit: "kg" });
+
+  // Returns an error message, or null when both raw strings are valid.
+  function validateInputs(heightRaw, weightRaw) {
+    const errors = [
+      validateField("Height", heightRaw, HEIGHT_LIMITS),
+      validateField("Weight", weightRaw, WEIGHT_LIMITS),
+    ].filter((message) => message !== null);
+
+    return errors.length > 0 ? errors.join(" ") : null;
+  }
+
+  function validateField(label, raw, { min, max, unit }) {
+    const text = String(raw).trim();
+    if (text === "") return `${label} is required.`;
+
+    // Plain decimals only: Number() alone would also accept "0x10" and "1e3".
+    // Digits can match in only one way, so very long input stays fast.
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return `${label} must be a number.`;
+
+    const value = Number(text);
+    if (!Number.isFinite(value)) return `${label} must be a number.`;
+    if (value < 0) return `${label} cannot be negative.`;
+    if (value === 0) return `${label} must be greater than 0.`;
+    if (value < min || value > max) {
+      return `${label} must be between ${min} and ${max} ${unit}.`;
+    }
+    return null;
+  }
+
+  // The only entry point the page uses. Takes the raw input strings and returns
+  // either { ok: false, error } or { ok: true, bmi, bmiText, category }, so
+  // invalid input can never carry a result.
+  function evaluateInputs(heightRaw, weightRaw) {
+    const error = validateInputs(heightRaw, weightRaw);
+    if (error !== null) return { ok: false, error };
+
+    const bmi = calculateBmi(Number(heightRaw), Number(weightRaw));
+    return { ok: true, bmi, bmiText: bmi.toFixed(1), category: getCategory(bmi) };
+  }
+
+  return Object.freeze({
+    calculateBmi,
+    getCategory,
+    validateInputs,
+    evaluateInputs,
+    HEIGHT_LIMITS,
+    WEIGHT_LIMITS,
+  });
+})();
+
+if (typeof module === "object") module.exports = Bmi;

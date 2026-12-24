@@ -1,0 +1,107 @@
+// Unit tests for src/bmi.js.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import Bmi from '../src/bmi.js';
+
+const { calculateBmi, getCategory, validateInputs, evaluateInputs } = Bmi;
+
+describe('calculateBmi', () => {
+  // [heightCm, weightKg, expected unrounded BMI]
+  const cases = [
+    [200, 100, 25],
+    [100, 18.5, 18.5],
+    [170, 65, 65 / 1.7 ** 2], // 22.4913..., catches early rounding
+  ];
+  for (const [height, weight, expected] of cases) {
+    test(`calculateBmi(${height}, ${weight})`, () => {
+      const actual = calculateBmi(height, weight);
+      assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${expected}, got ${actual}`);
+    });
+  }
+});
+
+describe('getCategory', () => {
+  const cases = [
+    [18.4, 'Underweight'],
+    [18.49, 'Underweight'],
+    [18.5, 'Normal'],
+    [24.9, 'Normal'],
+    [24.96, 'Normal'], // displays as 25.0 but is still below 25
+    [25.0, 'Overweight'],
+    [29.9, 'Overweight'],
+    [29.96, 'Overweight'],
+    [30.0, 'Obese'],
+  ];
+  for (const [bmi, expected] of cases) {
+    test(`getCategory(${bmi}) is ${expected}`, () => {
+      assert.equal(getCategory(bmi), expected);
+    });
+  }
+
+  // Exactly 25, but floating point gives 24.999999999999996.
+  test('160 cm / 64 kg is Overweight', () => {
+    assert.equal(getCategory(calculateBmi(160, 64)), 'Overweight');
+  });
+});
+
+describe('validateInputs', () => {
+  const valid = [
+    ['50', '10'], // both lower limits
+    ['300', '650'], // both upper limits
+    [' 170.5 ', '65.'],
+    ['+170', '65'],
+  ];
+  for (const [height, weight] of valid) {
+    test(`accepts ${JSON.stringify([height, weight])}`, () => {
+      assert.equal(validateInputs(height, weight), null);
+    });
+  }
+
+  const invalid = [
+    ['', '65', 'Height is required.'],
+    ['170', '   ', 'Weight is required.'],
+    ['', '', 'Height is required. Weight is required.'],
+    ['abc', '65', 'Height must be a number.'],
+    ['0x10', '65', 'Height must be a number.'],
+    ['1e2', '65', 'Height must be a number.'],
+    ['Infinity', '65', 'Height must be a number.'],
+    ['-170', '65', 'Height cannot be negative.'],
+    ['170', '0', 'Weight must be greater than 0.'],
+    ['49.9', '65', 'Height must be between 50 and 300 cm.'],
+    ['300.1', '65', 'Height must be between 50 and 300 cm.'],
+    ['170', '9.9', 'Weight must be between 10 and 650 kg.'],
+    ['170', '650.1', 'Weight must be between 10 and 650 kg.'],
+  ];
+  for (const [height, weight, message] of invalid) {
+    test(`rejects ${JSON.stringify([height, weight])}`, () => {
+      assert.equal(validateInputs(height, weight), message);
+      assert.deepEqual(evaluateInputs(height, weight), { ok: false, error: message });
+    });
+  }
+});
+
+describe('very long input', () => {
+  // An ambiguous number pattern backtracks quadratically: this took over 10 s.
+  test('100,000 digits followed by a letter is rejected quickly', () => {
+    const start = performance.now();
+    assert.equal(validateInputs(`${'1'.repeat(100_000)}x`, '65'), 'Height must be a number.');
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 1000, `took ${Math.round(elapsed)} ms`);
+  });
+});
+
+describe('evaluateInputs', () => {
+  test('returns the BMI, its one-decimal text and its category', () => {
+    assert.deepEqual(evaluateInputs(' 170 ', '65'), {
+      ok: true,
+      bmi: calculateBmi(170, 65),
+      bmiText: '22.5',
+      category: 'Normal',
+    });
+  });
+
+  test('classifies the unrounded BMI, not the displayed one', () => {
+    const { bmiText, category } = evaluateInputs('200', '99.84'); // 24.96
+    assert.deepEqual([bmiText, category], ['25.0', 'Normal']);
+  });
+});
