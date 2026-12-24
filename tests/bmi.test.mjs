@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import Bmi from '../src/bmi.js';
 
-const { calculateBmi, getCategory, validateInputs, evaluateInputs } = Bmi;
+const { calculateBmi, formatBmi, getCategory, validateInputs, evaluateInputs } = Bmi;
 
 describe('calculateBmi', () => {
   // [heightCm, weightKg, expected unrounded BMI]
@@ -16,6 +16,22 @@ describe('calculateBmi', () => {
     test(`calculateBmi(${height}, ${weight})`, () => {
       const actual = calculateBmi(height, weight);
       assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${expected}, got ${actual}`);
+    });
+  }
+});
+
+describe('formatBmi', () => {
+  const cases = [
+    [22.45, '22.5'], // the nearest double is just below 22.45
+    [22.449, '22.4'],
+    [24.95, '25.0'],
+    [24.949, '24.9'],
+    [25, '25.0'],
+    [2600, '2600.0'],
+  ];
+  for (const [bmi, expected] of cases) {
+    test(`formatBmi(${bmi}) is ${expected}`, () => {
+      assert.equal(formatBmi(bmi), expected);
     });
   }
 });

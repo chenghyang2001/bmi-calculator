@@ -117,6 +117,7 @@ describe('theme colors', () => {
     ['--on-accent', '--accent', 4.5],
     ['--on-accent', '--accent-hover', 4.5],
     ['--error', '--surface', 4.5],
+    ['--error', '--hover', 4.5],
     ['--line', '--surface', 3],
   ];
   for (const theme of ['light', 'dark']) {

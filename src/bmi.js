@@ -10,6 +10,14 @@ const Bmi = (() => {
     return weightKg / (heightM * heightM);
   }
 
+  // The BMI as shown to the user: one decimal, rounded half up. Use this for
+  // every BMI on screen. toFixed() alone is not enough: 200 cm and 89.8 kg is
+  // exactly 22.45, but the nearest floating-point number is just below that, so
+  // it needs the same tiny tolerance as getCategory().
+  function formatBmi(bmi) {
+    return (bmi + 1e-9).toFixed(1);
+  }
+
   // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
   // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
   // exactly 25, but computes as 24.999999999999996.
@@ -28,13 +36,19 @@ const Bmi = (() => {
   // Rewrites what common keyboards produce into the form Number() reads:
   // full-width characters from East Asian input methods become ASCII, and a
   // decimal comma becomes a point, because many phone keypads offer only a
-  // comma. A comma is never a thousands separator here: no accepted value
-  // reaches 1,000, so "65,000" is read as 65.000.
+  // comma. A comma is never a thousands separator here: no accepted metric
+  // value reaches 1,000, so "65,000" is read as 65.000. Pounds can reach 1,433,
+  // but "1,200" is then read as 1.2 lb, which is rejected as too small.
   function normalizeNumberText(raw) {
     return String(raw)
       .replace(/[\uFF01-\uFF5E]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xFEE0))
       .replace(/,/g, ".")
       .trim();
+  }
+
+  // Only meaningful for text that passed validateNumber().
+  function parseNumber(raw) {
+    return Number(normalizeNumberText(raw));
   }
 
   // Returns an error message, or null when both raw strings are valid.
@@ -47,7 +61,8 @@ const Bmi = (() => {
     return errors.length > 0 ? errors.join(" ") : null;
   }
 
-  function validateField(label, raw, { min, max, unit }) {
+  // Checks one number without looking at its size: zero is allowed.
+  function validateNumber(label, raw) {
     const text = normalizeNumberText(raw);
     if (text === "") return `${label} is required.`;
 
@@ -55,8 +70,15 @@ const Bmi = (() => {
     // Digits can match in only one way, so very long input stays fast.
     if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return `${label} must be a number.`;
 
-    const value = Number(text);
-    if (value < 0) return `${label} cannot be negative.`;
+    if (Number(text) < 0) return `${label} cannot be negative.`;
+    return null;
+  }
+
+  function validateField(label, raw, { min, max, unit }) {
+    const error = validateNumber(label, raw);
+    if (error !== null) return error;
+
+    const value = parseNumber(raw);
     if (value === 0) return `${label} must be greater than 0.`;
     if (value < min || value > max) {
       return `${label} must be between ${min} and ${max} ${unit}.`;
@@ -71,17 +93,18 @@ const Bmi = (() => {
     const error = validateInputs(heightRaw, weightRaw);
     if (error !== null) return { ok: false, error };
 
-    const bmi = calculateBmi(
-      Number(normalizeNumberText(heightRaw)),
-      Number(normalizeNumberText(weightRaw)),
-    );
-    return { ok: true, bmi, bmiText: bmi.toFixed(1), category: getCategory(bmi) };
+    const bmi = calculateBmi(parseNumber(heightRaw), parseNumber(weightRaw));
+    return { ok: true, bmi, bmiText: formatBmi(bmi), category: getCategory(bmi) };
   }
 
   return Object.freeze({
     normalizeNumberText,
     calculateBmi,
+    formatBmi,
     getCategory,
+    parseNumber,
+    validateNumber,
+    validateField,
     validateInputs,
     evaluateInputs,
     HEIGHT_LIMITS,

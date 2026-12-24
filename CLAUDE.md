@@ -19,10 +19,13 @@ node tools/run-checks.mjs
 | `src/bmi.js` | 計算、分類、輸入驗證。全是純函式，不碰 DOM、儲存或網路 |
 | `src/records.js` | 測量紀錄的驗證、搜尋、CSV 與儲存格式。全是純函式 |
 | `src/records-panel.js`、`src/records.css` | 測量紀錄區塊：接畫面、`localStorage`、檔案匯入匯出 |
+| `src/units.js` | 英制（ft、in、lb）與公制的換算和英制輸入驗證，純函式 |
+| `src/unit-switch.js` | Metric／Imperial 按鈕與欄位的接線；`UnitSwitch.readMetric()` 是讀取表單的唯一入口 |
 | `src/theme.css` | 所有顏色（淺色與深色各一個值）與切換按鈕的樣式 |
 | `src/theme.js` | 深色模式：套用已儲存的選擇、切換按鈕 |
 | `index.html` | 畫面、樣式，以及把表單接到 `Bmi.evaluateInputs()` 的程式 |
 | `tests/*.test.mjs` | 測試，用 Node 內建的 `node:test` |
+| `tests/units.test.mjs` | 英制換算、驗證、切換的固定案例與性質測試 |
 | `tests/properties.test.mjs` | 性質測試：固定種子亂數，每項性質 1000 輪（不可低於 200） |
 | `tests/eval.test.mjs`、`tests/eval-cases.json` | 固定 eval 題，從頁面輸入並比對畫面，全過才算過 |
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
@@ -30,6 +33,9 @@ node tools/run-checks.mjs
 | `tools/run-checks.mjs` | 統一檢查指令 |
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
+- 內部一律公制，英制只在輸入與顯示時換算。頁面用 `UnitSwitch.readMetric()` 取得公制文字，再交給 `Bmi.evaluateInputs()`；要儲存或匯出身高體重時也用它，不要直接讀欄位。
+- 切換單位時，欄位顯示的是四捨五入到小數一位的換算值，計算仍用使用者最後輸入的那個單位的原始值，所以切換不會改變 BMI 或分類。
+- 英制的範圍就是公制範圍，不另訂一套。英尺只收整數，因為 `5.11` 常被用來表示 5 呎 11 吋。
 - `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
 - `index.html` 載入 script 只能寫成 `<script src="src/檔名.js">`，測試會擋掉其他寫法，包括外部網址。
 - 顏色只在 `src/theme.css` 用 `light-dark(淺色, 深色)` 定義，其他地方一律用 `var(--名稱)`，新元素就會自動支援深色模式。測試會擋掉寫死的顏色、未定義的變數和不足的對比度；新增文字與背景的組合時，要加進 `tests/theme.test.mjs` 的對比清單。
@@ -46,6 +52,10 @@ node tools/run-checks.mjs
 
 - 分類採 WHO 切點 18.5／25／30，用未四捨五入的 BMI 判斷。因此 24.96 顯示為 25.0，分類仍是 Normal。
 - `getCategory` 的 `1e-9` 容差是必要的：160 cm／64 kg 剛好是 25，浮點數卻算成 24.999999999999996，必須是 Overweight。
+- 顯示的 BMI 一律用 `Bmi.formatBmi(bmi)`，四捨五入到小數一位，不可直接用 `toFixed(1)`：200 cm／89.8 kg 剛好是 22.45，浮點數卻略小，會少顯示 0.1。它同樣加 `1e-9` 容差，只影響顯示，不影響分類。
+- 輸入接受小數逗號（`172,5`）和全形數字、小數點與正負號（`１７２．５`）。逗號一律當小數點，不當千分位，所以 `65,000` 是 65，`65,000.5` 不是數字。
+- 編輯身高或體重後，舊結果會隱藏，直到再按 Calculate。錯誤訊息會保留，因為可能是另一欄的錯。
+- 超長的數字（例如 400 位數）顯示超出範圍，不是「must be a number」。
 - 可接受範圍（含端點）：身高 50–300 cm、體重 10–650 kg。
 - 深色模式預設跟隨系統；使用者切換後記在 localStorage 的 `bmi-theme`（只存 `light` 或 `dark`）。切回和系統相同的主題時會刪除紀錄，恢復跟隨系統。
 - 介面文字用英文。

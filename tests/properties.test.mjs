@@ -36,6 +36,13 @@ function exactCategory(h, w) {
   return CATEGORIES[CUT_OFFS_TENTHS.filter((cut) => 100_000 * w >= cut * h * h).length];
 }
 
+// The BMI rounded half up to one decimal, also in integers only:
+// floor(10 BMI + 1/2) = floor((200000 w + h^2) / (2 h^2)).
+function exactText(h, w) {
+  const tenths = Math.floor((200_000 * w + h * h) / (2 * h * h));
+  return `${Math.floor(tenths / 10)}.${tenths % 10}`;
+}
+
 const INVALID_KINDS = {
   blank: (random) => random.string([' ', '\t'], 4),
   letters: (random) => `${random.string('0123456789.', 4)}${random.pick('abcxyz?!')}${random.string('0123456789.', 4)}`,
@@ -99,6 +106,23 @@ describe('properties of valid input', () => {
     assert.match(bmiText, /^\d+\.\d$/);
     assert.ok(Math.abs(Number(bmiText) - expected) <= 0.05 + 1e-9, `text ${bmiText} for ${expected}`);
     return 'valid';
+  });
+
+  property('the text is the exact BMI rounded half up, at and next to a half', ['below', 'exactly', 'above', 'anywhere'], (random, log) => {
+    let h = validUnits(random, HEIGHT);
+    let w = validUnits(random, WEIGHT);
+    let label = 'anywhere';
+    if (random.int(1, 4) > 1) {
+      // At these heights every BMI ending in 5 hundredths has a two-decimal weight.
+      h = random.pick([1000, 2000, 3000]);
+      const hundredths = 10 * random.int(100, 700) + 5; // BMI 10.05 to 70.05
+      const offset = random.int(-1, 1);
+      w = (hundredths * h * h) / 1_000_000 + offset;
+      label = ['below', 'exactly', 'above'][offset + 1];
+    }
+    log(heightText(h), weightText(w));
+    assert.equal(evaluateValid(heightText(h), weightText(w)).bmiText, exactText(h, w));
+    return label;
   });
 
   property('more weight never lowers the BMI, its text or its category', ['same category', 'higher category'], (random, log) => {

@@ -50,6 +50,28 @@ describe('saving', () => {
     assert.equal(shown(page).length, 1);
   });
 
+  test('imperial input is stored in cm and kg, even after switching units', () => {
+    const storage = fakeStorage();
+    const page = loadPage({ storage });
+    // Left over in the metric fields; must not be what is saved.
+    page.element('height').value = '200';
+    page.element('weight').value = '100';
+    page.element('unit-imperial').click();
+    for (const [id, value] of [['height-ft', '5'], ['height-in', '10'], ['weight-lb', '154']]) {
+      page.element(id).value = value;
+      page.element(id).dispatch('input');
+    }
+    page.element('bmi-form').dispatch('submit');
+    page.element('unit-metric').click();
+    page.element('record-form').dispatch('submit');
+
+    const [[, height, weight]] = JSON.parse(storage.getItem(KEY)).rows;
+    assert.ok(Math.abs(height - 177.8) < 1e-9, `height ${height}`); // 70 in x 2.54
+    assert.ok(Math.abs(weight - 69.85322498) < 1e-9, `weight ${weight}`); // 154 lb x 0.45359237
+    assert.equal(shown(page)[0][2], '177.8 cm, 69.85 kg');
+    assert.equal(shown(page)[0][0], `${text(page, 'bmi-value')} ${text(page, 'bmi-category')}`);
+  });
+
   test('nothing is stored before Save is pressed', () => {
     const storage = fakeStorage();
     calculate(loadPage({ storage }), '170', '65');
