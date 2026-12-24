@@ -25,6 +25,18 @@ const Bmi = (() => {
   const HEIGHT_LIMITS = Object.freeze({ min: 50, max: 300, unit: "cm" });
   const WEIGHT_LIMITS = Object.freeze({ min: 10, max: 650, unit: "kg" });
 
+  // Rewrites what common keyboards produce into the form Number() reads:
+  // full-width characters from East Asian input methods become ASCII, and a
+  // decimal comma becomes a point, because many phone keypads offer only a
+  // comma. A comma is never a thousands separator here: no accepted value
+  // reaches 1,000, so "65,000" is read as 65.000.
+  function normalizeNumberText(raw) {
+    return String(raw)
+      .replace(/[\uFF01-\uFF5E]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xFEE0))
+      .replace(/,/g, ".")
+      .trim();
+  }
+
   // Returns an error message, or null when both raw strings are valid.
   function validateInputs(heightRaw, weightRaw) {
     const errors = [
@@ -36,7 +48,7 @@ const Bmi = (() => {
   }
 
   function validateField(label, raw, { min, max, unit }) {
-    const text = String(raw).trim();
+    const text = normalizeNumberText(raw);
     if (text === "") return `${label} is required.`;
 
     // Plain decimals only: Number() alone would also accept "0x10" and "1e3".
@@ -44,7 +56,6 @@ const Bmi = (() => {
     if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return `${label} must be a number.`;
 
     const value = Number(text);
-    if (!Number.isFinite(value)) return `${label} must be a number.`;
     if (value < 0) return `${label} cannot be negative.`;
     if (value === 0) return `${label} must be greater than 0.`;
     if (value < min || value > max) {
@@ -60,7 +71,10 @@ const Bmi = (() => {
     const error = validateInputs(heightRaw, weightRaw);
     if (error !== null) return { ok: false, error };
 
-    const bmi = calculateBmi(Number(heightRaw), Number(weightRaw));
+    const bmi = calculateBmi(
+      Number(normalizeNumberText(heightRaw)),
+      Number(normalizeNumberText(weightRaw)),
+    );
     return { ok: true, bmi, bmiText: bmi.toFixed(1), category: getCategory(bmi) };
   }
 

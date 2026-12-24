@@ -70,6 +70,27 @@ describe('behavior', () => {
     assert.equal(page.element('result').hidden, true);
   });
 
+  for (const id of ['height', 'weight']) {
+    test(`editing ${id} hides the old result until the next Calculate`, () => {
+      const page = loadPage();
+      submit(page, '170', '65');
+      page.element(id).value += '0';
+      page.element(id).dispatch('input');
+      assert.equal(page.element('result').hidden, true);
+      submit(page, '170', '65');
+      assert.equal(page.element('result').hidden, false);
+    });
+  }
+
+  test('editing one field keeps the error, which may be about the other', () => {
+    const page = loadPage();
+    submit(page, '', '');
+    page.element('height').value = '1';
+    page.element('height').dispatch('input');
+    assert.equal(page.element('error').hidden, false);
+    assert.equal(page.element('error').textContent, 'Height is required. Weight is required.');
+  });
+
   test('Reset clears and hides the result and the error', () => {
     const page = loadPage();
     submit(page, '170', '65');

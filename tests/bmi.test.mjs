@@ -50,6 +50,8 @@ describe('validateInputs', () => {
     ['300', '650'], // both upper limits
     [' 170.5 ', '65.'],
     ['+170', '65'],
+    ['170,5', '65,'],
+    ['１７０．５', '６５'],
   ];
   for (const [height, weight] of valid) {
     test(`accepts ${JSON.stringify([height, weight])}`, () => {
@@ -65,6 +67,10 @@ describe('validateInputs', () => {
     ['0x10', '65', 'Height must be a number.'],
     ['1e2', '65', 'Height must be a number.'],
     ['Infinity', '65', 'Height must be a number.'],
+    ['1,234.5', '65', 'Height must be a number.'],
+    ['1.7,0', '65', 'Height must be a number.'],
+    ['１ｅ２', '65', 'Height must be a number.'],
+    ['1,700', '65', 'Height must be between 50 and 300 cm.'],
     ['-170', '65', 'Height cannot be negative.'],
     ['170', '0', 'Weight must be greater than 0.'],
     ['49.9', '65', 'Height must be between 50 and 300 cm.'],
@@ -81,6 +87,11 @@ describe('validateInputs', () => {
 });
 
 describe('very long input', () => {
+  // Number() turns this into Infinity, but it is still a number to the user.
+  test('400 digits are out of range, not "not a number"', () => {
+    assert.equal(validateInputs('9'.repeat(400), '65'), 'Height must be between 50 and 300 cm.');
+  });
+
   // An ambiguous number pattern backtracks quadratically: this took over 10 s.
   test('100,000 digits followed by a letter is rejected quickly', () => {
     const start = performance.now();
