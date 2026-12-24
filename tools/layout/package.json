@@ -1,0 +1,8 @@
+{
+  "name": "bmi-calculator-layout-check",
+  "description": "Development tool only. The web page itself has no dependencies.",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
