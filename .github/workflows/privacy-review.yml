@@ -1,0 +1,29 @@
+name: 隱私審查
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: privacy-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    name: 隱私審查
+    uses: ./.github/workflows/ai-review.yml
+    with:
+      topic: 隱私審查
+      focus: |
+        只審查隱私。身高、體重、BMI、測量紀錄與備註只能留在使用者的瀏覽器：
+        - 任何會把這些資料送出瀏覽器的途徑：fetch、XHR、sendBeacon、WebSocket、圖片或連結網址、表單原生送出（欄位不可有 name）
+        - 資料是否進入網址、頁面標題、console 或第三方
+        - localStorage 與其他儲存只存必要欄位，使用者能完整清除，且沒有未告知的儲存
+        - Reset 或清除後，欄位與備註的值是否真的清空，而不只是隱藏
+        - 匯出檔是否包含使用者沒預期的資料
+        - 測試、文件、截圖是否含有真人的資料或個人資訊
+        其他安全問題由另一個 workflow 負責，這裡不必回報。
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
