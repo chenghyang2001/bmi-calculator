@@ -21,6 +21,7 @@
 | 有 high 或 medium 發現，或審查者判定不通過 | 綠色 | 紅色 |
 | 審查出錯、逾時、沒有輸出、格式不對或前後矛盾 | 綠色 | 紅色 |
 
+- 「審查結論（Skipped＝略過，未審查）」是固定的 job 名稱，審查通過時也這樣顯示。要看狀態，不能只看名稱。
 - Actions 頁的執行列表看的是整個 workflow：審查被略過時，那裡仍會打綠勾，因為前置檢查成功了。請以 PR 的檢查列表或執行頁的摘要為準。
 - GitHub 把 Skipped 當成不擋合併。就算把「審查結論」設為必要檢查，沒有 secret 時也擋不住，仍需要獨立審查。
 - 發現寫在執行頁的摘要，不會留言在 PR，這樣 workflow 就不需要寫入權限。
@@ -35,6 +36,26 @@
 4. 到任一個開著的 PR 重跑「安全審查」與「隱私審查」（Re-run all jobs），確認出現「審查結論」。
 
 token 只貼在第 3 步的欄位，不要放進程式碼、PR 或聊天。不要改用 `ANTHROPIC_API_KEY`，測試會擋掉。審查用量算在該 Claude 帳號的訂閱額度。
+
+## 實際執行紀錄
+
+repo 已設定 `CLAUDE_CODE_OAUTH_TOKEN`。有 secret 的第一次審查在 2026-12-24（台灣時間 11:00）執行，對象是 [PR #19](https://github.com/chenghyang2001/bmi-calculator/pull/19) 的 `fce2ed8`：
+
+| 審查 | 結論 | 發現 | Claude 執行時間 | 回合數 | 紀錄裡的費用 |
+| --- | --- | --- | --- | --- | --- |
+| [安全審查](https://github.com/chenghyang2001/bmi-calculator/actions/runs/51495132714) | 通過 | 0 | 6.7 秒 | 3 | 0.07 美元 |
+| [隱私審查](https://github.com/chenghyang2001/bmi-calculator/actions/runs/51495132745) | 通過 | 0 | 11.3 秒 | 5 | 0.11 美元 |
+
+- 主要模型是 `claude-sonnet-5-5`，由 action 的預設值決定，workflow 沒有指定。
+- 這是第 2 次嘗試（attempt 2）。同一個 commit 的第 1 次嘗試還沒有 secret，「審查結論」是 Skipped。
+- 重跑時 PR #19 已經合併（10:57），所以這次審查沒有參與合併的決定。合併依據是獨立討論串在 PR 上的安全與隱私審查留言。
+- 「已讀完整份 diff」是模型的自述，公開紀錄看不出它讀了哪些檔案。安全審查的摘要有一處錯誤：它說 `tools/health-check.mjs` 用了 `execFileSync`，實際上只有測試檔用到。
+- 結果只在執行頁，PR 上沒有 AI 審查的留言，也沒有上傳 artifact，和設計一致。
+- 已檢查兩個「審查結論」job 的公開紀錄：token 顯示為 `***`，完整對話沒有公開，也沒有找到 email 或常見格式的 token。
+
+所以 AI 審查目前只當輔助，不取代獨立審查。
+
+還沒有在 GitHub 上實際發生過的情況：審查判定不通過、審查出錯或逾時、來自 fork 的 PR。「不通過會擋下」目前只有 `tests/ai-review.test.mjs` 驗證判定規則，沒有真實執行的紀錄。
 
 ## 安全設計
 
@@ -55,4 +76,4 @@ PR 的內容一律當成不受信任的輸入。
 
 - prompt injection 只能降低，不能根除。PR 裡的文字仍可能誤導審查者給出通過，所以綠燈是輔助，不是保證。
 - `pull_request` 用的是 PR 版本的 workflow。能推分支到這個 repo 的人可以在自己的 PR 改掉審查規則，也能取得 secret。改到 `.github/` 或 `tools/ai-review-*.mjs` 的 PR 要另外由人或獨立討論串審查。
-- 有 secret 時的實際審查還沒有在 GitHub 上執行過。設定後第一次執行要確認它真的能完成、結論合理，並檢查公開紀錄沒有不該出現的內容。
+- 綠燈只代表這次沒有發現 high 或 medium 問題。目前實際跑過的案例還少，見「實際執行紀錄」。
