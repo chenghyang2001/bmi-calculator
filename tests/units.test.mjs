@@ -12,6 +12,7 @@ const ROUNDS = 1000; // per property; never go below 200
 
 const HEIGHT_RANGE = 'Height must be between 1 ft 7.7 in and 9 ft 10.1 in.';
 const WEIGHT_RANGE = 'Weight must be between 22.1 and 1433 lb.';
+const HUGE = '9'.repeat(400); // Number() reads it as Infinity
 
 function openPage(unit = 'metric') {
   const page = loadPage();
@@ -67,14 +68,16 @@ describe('imperial input', () => {
     ['1', '7.6', '143', { error: HEIGHT_RANGE }],
     ['9', '10.2', '143', { error: HEIGHT_RANGE }],
     ['170', '', '143', { error: HEIGHT_RANGE }],
+    [HUGE, '', '143', { error: HEIGHT_RANGE }],
+    [HUGE, '7', '143', { error: HEIGHT_RANGE }],
     ['5', '7', '22', { error: WEIGHT_RANGE }],
     ['5', '7', '1433.1', { error: WEIGHT_RANGE }],
     ['5', '7', '1,200', { error: WEIGHT_RANGE }],
-    ['5', '7', '9'.repeat(400), { error: WEIGHT_RANGE }],
+    ['5', '7', HUGE, { error: WEIGHT_RANGE }],
   ];
   for (const [feet, inches, pounds, answer] of cases) {
-    const name = JSON.stringify([feet, inches, pounds]);
-    test(`${name.length > 80 ? 'a 400-digit weight' : name} shows ${JSON.stringify(answer)}`, () => {
+    const name = JSON.stringify([feet, inches, pounds]).replace(HUGE, '400 digits');
+    test(`${name} shows ${JSON.stringify(answer)}`, () => {
       const { type, calculate } = openPage('imperial');
       type(imperial(feet, inches, pounds));
       assert.deepEqual(calculate(), answer);
