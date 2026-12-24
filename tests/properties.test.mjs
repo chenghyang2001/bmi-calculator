@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import Bmi from '../src/bmi.js';
 import { loadPage } from './helpers/page.mjs';
-import { createRandom } from './helpers/random.mjs';
+import { createRandom, rounds } from './helpers/random.mjs';
 
 const { evaluateInputs } = Bmi;
 
 const SEED = 20261224;
-const ROUNDS = 1000; // per property; never go below 200
+const ROUNDS = 1000; // per property
 
 // The expected values are written out here, not read from src/bmi.js, so a
 // wrong limit or cut-off there cannot also change what these tests expect.
@@ -63,22 +63,21 @@ function property(name, mustCover, check) {
   test(name, (t) => {
     const random = createRandom(SEED);
     const seen = new Map();
-    let rounds = 0;
-    for (; rounds < ROUNDS; rounds += 1) {
+    for (const round of rounds(ROUNDS)) {
       const inputs = [];
       try {
         const label = check(random, (...values) => inputs.push(...values));
         seen.set(label, (seen.get(label) ?? 0) + 1);
       } catch (error) {
         throw new Error(
-          `seed ${SEED}, round ${rounds}, inputs ${JSON.stringify(inputs)}: ${error.message}`,
+          `seed ${SEED}, round ${round}, inputs ${JSON.stringify(inputs)}: ${error.message}`,
           { cause: error },
         );
       }
     }
     for (const label of mustCover) assert.ok(seen.has(label), `never generated: ${label}`);
     const counts = [...seen].map(([label, count]) => `${label} ${count}`).join(', ');
-    t.diagnostic(`${name}: ${rounds} rounds, seed ${SEED} (${counts})`);
+    t.diagnostic(`${name}: ${ROUNDS} rounds, seed ${SEED} (${counts})`);
   });
 }
 

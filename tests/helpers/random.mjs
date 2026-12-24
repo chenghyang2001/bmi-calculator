@@ -1,3 +1,11 @@
+const MIN_ROUNDS = 200;
+
+// Every random test loops over this: for (const round of rounds(ROUNDS)).
+export function* rounds(count) {
+  if (!(count >= MIN_ROUNDS)) throw new Error(`${count} rounds is below the minimum of ${MIN_ROUNDS}`);
+  for (let round = 0; round < count; round += 1) yield round;
+}
+
 // Seeded random numbers (mulberry32): the same seed gives the same sequence on
 // every machine, so a property that fails once fails every time.
 export function createRandom(seed) {

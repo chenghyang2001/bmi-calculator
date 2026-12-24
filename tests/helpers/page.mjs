@@ -6,8 +6,9 @@ import vm from 'node:vm';
 const root = new URL('../../', import.meta.url);
 
 export function readPage() {
-  const html = readFileSync(new URL('index.html', root), 'utf8')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  // Comments are not removed: telling them from a "<!--" in an attribute or a
+  // style takes a real parser. page.test.mjs allows none in index.html.
+  const html = readFileSync(new URL('index.html', root), 'utf8');
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
     .map(([, attributes, code]) => ({
       attributes,
@@ -18,7 +19,7 @@ export function readPage() {
   const ids = [...markup.matchAll(/<[a-z][^>]*?\sid\s*=\s*["']?([^"'\s>]+)/gi)]
     .map((match) => match[1]);
   const scriptTagCount = (html.match(/<script\b/gi) ?? []).length;
-  return { markup, ids, scripts, scriptTagCount };
+  return { html, markup, ids, scripts, scriptTagCount };
 }
 
 // Runs the page scripts in order. Only ids present in the markup resolve, so
