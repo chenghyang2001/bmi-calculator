@@ -61,4 +61,6 @@ node tools/run-checks.mjs
 
 全部通過時，最後一行是 `All checks passed.`，結束代碼是 0。每個 PR 和 `main` 的每次更新，GitHub Actions 都會跑同一支指令。
 
+改到畫面時，另有用 Playwright 開啟瀏覽器的版面檢查，涵蓋桌面、手機與放大文字的情況。它是選用的開發工具，安裝與執行方式寫在 CLAUDE.md。
+
 架構、已確認的行為與開發規則都寫在 [CLAUDE.md](CLAUDE.md)，修改前請先讀。

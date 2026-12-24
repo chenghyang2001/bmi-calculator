@@ -12,6 +12,16 @@ node tools/run-checks.mjs
 
 有測試失敗、被 skip、標成 todo，或某個測試檔沒有任何測試，指令都會以 exit 1 結束。
 
+改到畫面、樣式或操作流程時，另外跑版面檢查（CI 是 `.github/workflows/layout.yml`）：
+
+```
+npm ci --prefix tools/layout --ignore-scripts
+tools/layout/node_modules/.bin/playwright install --only-shell chromium
+node tools/layout/check.mjs --screenshots <資料夾>
+```
+
+它用 Chromium 開啟 `index.html`，在每種螢幕尺寸操作一次所有功能，每一步都量測有沒有橫向捲動、超出邊界、被切掉、重疊或太小的按鈕。`--screenshots` 可省略。exit 0 是通過，1 是失敗，2 是缺 Playwright 或瀏覽器而沒有執行（`NOT RUN`），不可當成通過。Playwright 只是開發工具，`tools/run-checks.mjs` 不需要它。
+
 ## 架構
 
 | 路徑 | 內容 |
@@ -31,7 +41,8 @@ node tools/run-checks.mjs
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
 | `tests/helpers/random.mjs` | 固定種子的亂數產生器 |
 | `tools/run-checks.mjs` | 統一檢查指令 |
-| `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml` |
+| `tools/layout/` | 版面檢查：`check.mjs` 是操作流程與螢幕尺寸，`measure.mjs` 是在頁面內執行的版面判斷，套件版本固定在 `package-lock.json` |
+| `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml`。版面檢查另有 `layout.yml` |
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
 | `docs/ai-review.md` | AI 審查的看法、secret 設定步驟、安全設計與限制；改 workflow 前先讀 |
 | `README.md`、`docs/user-guide.md` | 給使用者看的介紹與操作說明；改到畫面文字或行為時要一起更新 |
@@ -43,12 +54,15 @@ node tools/run-checks.mjs
 - `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
 - `index.html` 載入 script 只能寫成 `<script src="src/檔名.js">`，測試會擋掉其他寫法，包括外部網址。
 - 顏色只在 `src/theme.css` 用 `light-dark(淺色, 深色)` 定義，其他地方一律用 `var(--名稱)`，新元素就會自動支援深色模式。測試會擋掉寫死的顏色、未定義的變數和不足的對比度；新增文字與背景的組合時，要加進 `tests/theme.test.mjs` 的對比清單。
+- 尺寸用 `rem`，寬度不可寫死：手機把文字放大到 200% 時不可破版。`min(…rem, …vw)` 的 `vw` 上限就是為此而設，不可拿掉。
 - `src/theme.js` 必須在 `<head>` 載入，才能在第一次繪製前套用主題，避免閃爍。
 - 假 DOM 只支援頁面目前用到的功能。頁面用到新的瀏覽器 API 時，在 `tests/helpers/page.mjs` 補上。
 
 ## 新增檢查
 
 在 `tests/` 新增一個 `*.test.mjs` 檔，檢查指令會自動執行，不用改 `tools/run-checks.mjs` 或 workflow。
+
+新增畫面功能時，也在 `tools/layout/check.mjs` 的 `useEveryFeature` 加上操作步驟。
 
 性質測試和 eval 的預期值都獨立於 `src/bmi.js`，不可改成從程式匯入或複製程式的輸出。性質測試失敗時，訊息會附種子、輪次和輸入值，重跑會得到同樣的結果。
 
