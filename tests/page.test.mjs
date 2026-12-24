@@ -116,6 +116,94 @@ describe('behavior', () => {
     assert.equal(page.element('error').textContent, 'Height is required. Weight is required.');
   });
 
+  describe('swap hint', () => {
+    const hintShown = (page) => !page.element('swap-hint').hidden;
+
+    // A screen reader announces changes inside a live region that is already
+    // there, so the hint starts hidden inside one that is not hidden itself.
+    test('the swap hint starts hidden, in a live region between the error and the result', () => {
+      const { markup } = readPage();
+      const hint = markup.match(/<div role="status">\s*<p id="swap-hint" hidden>([^<]*)<\/p>\s*<\/div>/);
+      assert.ok(hint, 'no swap hint in a visible live region');
+      assert.equal(hint[1], 'Height and weight look swapped. Please check both fields.');
+      assert.ok(markup.indexOf('id="error"') < hint.index && hint.index < markup.indexOf('id="result"'));
+    });
+
+    test('swapped values show the hint, and the result can still be saved', () => {
+      const page = loadPage();
+      submit(page, '65', '170');
+      assert.equal(hintShown(page), true);
+      assert.equal(page.element('bmi-value').textContent, '402.4');
+      assert.equal(page.element('bmi-category').textContent, 'Obese');
+      assert.equal(page.element('result').hidden, false);
+      assert.equal(page.element('error').hidden, true);
+      page.element('record-form').dispatch('submit');
+      assert.equal(page.element('records-list').children.length, 1);
+    });
+
+    test('swapped values that are out of range show the hint and the usual error', () => {
+      const page = loadPage();
+      submit(page, '45', '170');
+      assert.equal(hintShown(page), true);
+      assert.equal(page.element('error').textContent, 'Height must be between 50 and 300 cm.');
+      assert.equal(page.element('error').hidden, false);
+      assert.equal(page.element('result').hidden, true);
+    });
+
+    for (const [height, weight] of [['170', '65'], ['', '']]) {
+      test(`calculating ${JSON.stringify([height, weight])} hides an earlier swap hint`, () => {
+        const page = loadPage();
+        submit(page, '65', '170');
+        assert.equal(hintShown(page), true);
+        submit(page, height, weight);
+        assert.equal(hintShown(page), false);
+      });
+    }
+
+    for (const id of ['height', 'weight']) {
+      test(`editing ${id} hides the swap hint`, () => {
+        const page = loadPage();
+        submit(page, '65', '170');
+        assert.equal(hintShown(page), true);
+        page.element(id).dispatch('input');
+        assert.equal(hintShown(page), false);
+      });
+    }
+
+    test('Reset hides the swap hint', () => {
+      const page = loadPage();
+      submit(page, '65', '170');
+      assert.equal(hintShown(page), true);
+      page.element('bmi-form').dispatch('reset');
+      assert.equal(hintShown(page), false);
+    });
+
+    test('switching units hides the swap hint and keeps the result', () => {
+      const page = loadPage();
+      submit(page, '65', '170');
+      assert.equal(hintShown(page), true);
+      page.element('unit-imperial').click();
+      assert.equal(hintShown(page), false);
+      assert.equal(page.element('result').hidden, false);
+    });
+
+    test('imperial never shows the swap hint, even for the same measurements', () => {
+      const page = loadPage();
+      page.element('unit-imperial').click();
+      // About 65 cm and 170 kg, which does show the hint in metric.
+      for (const [id, value] of [['height-ft', '2'], ['height-in', '1.6'], ['weight-lb', '374.8']]) {
+        page.element(id).value = value;
+        page.element(id).dispatch('input');
+      }
+      page.element('bmi-form').dispatch('submit');
+      assert.equal(page.element('result').hidden, false);
+      assert.equal(hintShown(page), false);
+      page.element('unit-metric').click();
+      page.element('bmi-form').dispatch('submit');
+      assert.equal(hintShown(page), true);
+    });
+  });
+
   test('Reset clears and hides the result and the error', () => {
     const page = loadPage();
     submit(page, '170', '65');

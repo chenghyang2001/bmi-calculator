@@ -65,6 +65,8 @@ const UnitSwitch = (() => {
     // An error names the old unit's fields and limits. A result stays correct.
     element("error").textContent = "";
     element("error").hidden = true;
+    // The hint is about the two metric fields, which are no longer the same ones.
+    element("swap-hint").hidden = true;
   }
 
   for (const name of UNITS) {
@@ -88,5 +90,8 @@ const UnitSwitch = (() => {
     return { ok: true, heightRaw: height.text, weightRaw: weight.text };
   }
 
-  return Object.freeze({ readMetric });
+  // Whether the user sees the metric fields right now.
+  const isMetric = () => unit === "metric";
+
+  return Object.freeze({ readMetric, isMetric });
 })();
