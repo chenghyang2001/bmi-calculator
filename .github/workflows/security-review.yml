@@ -1,0 +1,29 @@
+name: 安全審查
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: 安全審查
+    uses: ./.github/workflows/ai-review.yml
+    with:
+      topic: 安全審查
+      focus: |
+        只審查安全性：
+        - DOM 注入（innerHTML、insertAdjacentHTML、document.write、事件屬性）、eval 與動態執行
+        - 使用者輸入、localStorage 與 CSV 匯入的資料是否未經處理就進入畫面或匯出檔（含試算表公式注入）
+        - 會讓頁面卡死的輸入，例如超長字串或災難性回溯的正規表示式
+        - 外部 script、樣式、圖片、連線等新的執行期依賴
+        - workflow 的權限、secret 用法、action 是否固定到 commit SHA、不受信任的文字是否進入 shell
+        - 測試或檢查是否被放寬、刪除或跳過
+        隱私問題由另一個 workflow 負責，這裡不必回報。
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
