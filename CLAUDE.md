@@ -38,14 +38,17 @@ node tools/layout/check.mjs --screenshots <資料夾>
 | `tests/units.test.mjs` | 英制換算、驗證、切換的固定案例與性質測試 |
 | `tests/properties.test.mjs` | 性質測試：固定種子亂數，每項性質 1000 輪（不可低於 200） |
 | `tests/eval.test.mjs`、`tests/eval-cases.json` | 固定 eval 題，從頁面輸入並比對畫面，全過才算過 |
+| `tests/external-resources.test.mjs` | `index.html` 與 CSS 只能載入本地檔案 |
+| `tests/violations.test.mjs` | 反例：在副本逐一故意違規，確認對應的測試會失敗 |
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
-| `tests/helpers/random.mjs` | 固定種子的亂數產生器 |
+| `tests/helpers/random.mjs` | 固定種子的亂數產生器，以及強制至少 200 輪的 `rounds()` |
 | `tools/run-checks.mjs` | 統一檢查指令 |
 | `tools/layout/` | 版面檢查：`check.mjs` 是操作流程與螢幕尺寸，`measure.mjs` 是在頁面內執行的版面判斷，套件版本固定在 `package-lock.json` |
 | `tools/bench-search.mjs`、`docs/search-performance.md` | 5 萬筆紀錄逐字搜尋的量測指令（需要 Playwright，不在統一檢查內）與結果 |
 | `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml`。版面檢查另有 `layout.yml` |
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
 | `docs/ai-review.md` | AI 審查的看法、secret 設定步驟、安全設計與限制；改 workflow 前先讀 |
+| `docs/review-findings.md` | 過去審查意見的統計、每一筆的連結，以及由此而來的檢查規則 |
 | `README.md`、`docs/user-guide.md` | 給使用者看的介紹與操作說明；改到畫面文字或行為時要一起更新 |
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
@@ -54,6 +57,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 - 英制的範圍就是公制範圍，不另訂一套。英尺只收整數，因為 `5.11` 常被用來表示 5 呎 11 吋。
 - `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
 - `index.html` 載入 script 只能寫成 `<script src="src/檔名.js">`，測試會擋掉其他寫法，包括外部網址。
+- `index.html` 不可有 HTML 註解：測試用正規表示式讀頁面，註解可能讓內容躲過檢查。說明寫在 CSS 或 script 的註解。
 - 顏色只在 `src/theme.css` 用 `light-dark(淺色, 深色)` 定義，其他地方一律用 `var(--名稱)`，新元素就會自動支援深色模式。測試會擋掉寫死的顏色、未定義的變數和不足的對比度；新增文字與背景的組合時，要加進 `tests/theme.test.mjs` 的對比清單。
 - 尺寸用 `rem`，寬度不可寫死：手機把文字放大到 200% 時不可破版。`min(…rem, …vw)` 的 `vw` 上限就是為此而設，不可拿掉。
 - `src/theme.js` 必須在 `<head>` 載入，才能在第一次繪製前套用主題，避免閃爍。
@@ -62,6 +66,10 @@ node tools/layout/check.mjs --screenshots <資料夾>
 ## 新增檢查
 
 在 `tests/` 新增一個 `*.test.mjs` 檔，檢查指令會自動執行，不用改 `tools/run-checks.mjs` 或 workflow。
+
+每個測試檔至少要有一個反例：在 `tests/violations.test.mjs` 的 `violations` 加一列，寫明改哪個檔、怎麼違規、哪個測試必須失敗。沒有反例，檢查指令會失敗。反例因為程式改寫而套用不上時，更新那一列，不可刪除。
+
+亂數測試一律用 `for (const round of rounds(ROUNDS))`，低於 200 輪會失敗。新增 eval 題時，把 `MIN_QUESTIONS` 調高到新的題數，不可調低。
 
 新增畫面功能時，也在 `tools/layout/check.mjs` 的 `useEveryFeature` 加上操作步驟。
 
@@ -94,5 +102,6 @@ node tools/layout/check.mjs --screenshots <資料夾>
 - 寫程式的人不可審查自己的 PR；安全與隱私各由獨立的審查者審查。
 - PR 檢查列表的「審查結論」顯示 Skipped 就是沒有審查，不是通過；workflow 整體的綠勾也不算數，仍要由獨立的審查者審查。
 - workflow 的 action 固定到 commit SHA，權限只給 `contents: read`。AI 審查只用 `CLAUDE_CODE_OAUTH_TOKEN`，不可用 `ANTHROPIC_API_KEY`。
+- 不受信任的內容（備註、匯入檔、localStorage、PR 的標題與檔名、模型輸出）不可原樣輸出：頁面只用 `textContent`；workflow 的 `${{ }}` 只能用 `tests/ai-review.test.mjs` 清單裡的運算式；寫進 CI 紀錄前先經過 `toPlainText()`。
 - 不加執行期依賴。身高、體重只留在瀏覽器，不可傳到外部。
 - 表單欄位只用 `id`，不可加 `name`：script 載入前按 Calculate 會觸發瀏覽器原生送出，有 `name` 的值會出現在網址上。
