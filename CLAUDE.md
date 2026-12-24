@@ -1,0 +1,48 @@
+# BMI Calculator
+
+純靜態的英文 BMI 計算網頁，零執行期依賴、沒有建置步驟，直接用瀏覽器開 `index.html` 就能用。
+
+## 檢查指令
+
+```
+node tools/run-checks.mjs
+```
+
+本機和 CI（`.github/workflows/check.yml`）跑的是同一支，不需要安裝任何套件，以 Node 22 驗證過。宣告完成前一定要跑，並把實際輸出貼在 PR。
+
+有測試失敗、被 skip、標成 todo，或某個測試檔沒有任何測試，指令都會以 exit 1 結束。
+
+## 架構
+
+| 路徑 | 內容 |
+| --- | --- |
+| `src/bmi.js` | 計算、分類、輸入驗證。全是純函式，不碰 DOM、儲存或網路 |
+| `index.html` | 畫面、樣式，以及把表單接到 `Bmi.evaluateInputs()` 的程式 |
+| `tests/*.test.mjs` | 測試，用 Node 內建的 `node:test` |
+| `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
+| `tools/run-checks.mjs` | 統一檢查指令 |
+
+- 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
+- `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
+- 假 DOM 只支援頁面目前用到的功能。頁面用到新的瀏覽器 API 時，在 `tests/helpers/page.mjs` 補上。
+
+## 新增檢查
+
+在 `tests/` 新增一個 `*.test.mjs` 檔，檢查指令會自動執行，不用改 `tools/run-checks.mjs` 或 workflow。
+
+## 已確認的行為
+
+- 分類採 WHO 切點 18.5／25／30，用未四捨五入的 BMI 判斷。因此 24.96 顯示為 25.0，分類仍是 Normal。
+- `getCategory` 的 `1e-9` 容差是必要的：160 cm／64 kg 剛好是 25，浮點數卻算成 24.999999999999996，必須是 Overweight。
+- 可接受範圍（含端點）：身高 50–300 cm、體重 10–650 kg。
+- 介面文字用英文。
+
+## 規則
+
+- 從最新的 `main` 開 branch，開 draft PR；一個 PR 只做一件事。
+- PR 標題、說明與文件用繁體中文（台灣用語）。
+- 測試失敗只能改程式，不可放寬、刪除或跳過測試與門檻。測試本身有錯時，在 PR 說明理由。
+- 缺依賴、金鑰或工具時講清楚並停下，不可用假資料或假結果代替。
+- 同一個錯誤連續三次沒有進步就停下回報。
+- 寫程式的人不可審查自己的 PR；安全與隱私各由獨立的審查者審查。
+- 不加執行期依賴。身高、體重只留在瀏覽器，不可傳到外部。
