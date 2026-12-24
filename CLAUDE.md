@@ -29,6 +29,7 @@ node tools/run-checks.mjs
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
 | `tests/helpers/random.mjs` | 固定種子的亂數產生器 |
 | `tools/run-checks.mjs` | 統一檢查指令 |
+| `README.md`、`docs/user-guide.md` | 給使用者看的介紹與操作說明；改到畫面文字或行為時要一起更新 |
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
 - 內部一律公制，英制只在輸入與顯示時換算。頁面用 `UnitSwitch.readMetric()` 取得公制文字，再交給 `Bmi.evaluateInputs()`；要儲存或匯出身高體重時也用它，不要直接讀欄位。
