@@ -52,6 +52,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
 | `docs/ai-review.md` | AI 審查的看法、secret 設定步驟、安全設計與限制；改 workflow 前先讀 |
 | `docs/review-findings.md` | 過去審查意見的統計、每一筆的連結，以及由此而來的檢查規則 |
+| `docs/boris-method.md` | 工作方法示範的成果、PR 連結、實測數字與限制，是 2026-12-24 的紀錄 |
 | `README.md`、`docs/user-guide.md` | 給使用者看的介紹與操作說明；改到畫面文字或行為時要一起更新 |
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。

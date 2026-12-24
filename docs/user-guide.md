@@ -150,6 +150,8 @@ Row 6: Weight is required.
 3. 按 **Delete all** 刪除全部紀錄。
 4. 按 **Import CSV** 匯入另存的新檔案。
 
+原本的匯出檔仍含有被刪除的紀錄。確認匯入結果正確後，如果不想留下那些紀錄，請把原本的匯出檔也刪掉。
+
 ## 切換深色模式
 
 按右上角的 **Use dark mode** 或 **Use light mode**。
