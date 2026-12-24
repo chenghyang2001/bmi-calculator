@@ -17,7 +17,15 @@ const RecordsPanel = (() => {
   const count = (number, noun) => `${number.toLocaleString("en")} ${noun}${number === 1 ? "" : "s"}`;
 
   let records = [];
+  let search = Records.createSearch(records);
   let offered = null;
+
+  // The only place that may change `records`, so that the search never lags behind.
+  function show(newRecords) {
+    records = newRecords;
+    search = Records.createSearch(records);
+    render();
+  }
 
   // --- Storage ---
 
@@ -44,8 +52,7 @@ const RecordsPanel = (() => {
     } catch {
       return { ok: false, error: NOT_SAVED };
     }
-    records = merged;
-    render();
+    show(merged);
     return { ok: true, ...counts };
   }
 
@@ -72,7 +79,7 @@ const RecordsPanel = (() => {
   }
 
   function render() {
-    const matches = Records.searchRecords(records, element("records-search").value);
+    const matches = search(element("records-search").value);
     const shown = matches.slice(0, MAX_SHOWN);
     element("records-list").replaceChildren(...shown.map(recordItem));
 
@@ -107,8 +114,7 @@ const RecordsPanel = (() => {
 
   function reload() {
     const loaded = load();
-    records = loaded.ok ? loaded.records : [];
-    render();
+    show(loaded.ok ? loaded.records : []);
     if (!loaded.ok) {
       report(loaded);
       element("records-count").textContent = "";
