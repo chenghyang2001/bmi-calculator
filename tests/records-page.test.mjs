@@ -223,13 +223,13 @@ describe('deleting one measurement', () => {
     page.element('records-search').dispatch('input');
   };
 
-  test('Delete removes only that measurement, after a confirmation that names its date', () => {
+  test('Delete removes only that measurement, after a confirmation that describes it', () => {
     const storage = fakeStorage({ 'bmi-theme': 'dark', ...savedRows(MORNING, EVENING, OLDER) });
     const questions = [];
     const page = loadPage({ storage, confirm: (question) => { questions.push(question); return true; } });
     deleteButtons(page)[1].click();
 
-    assert.deepEqual(questions, ['Delete the measurement from 2026-12-24 09:35? This cannot be undone.']);
+    assert.deepEqual(questions, ['Delete the measurement from 2026-12-24 09:35 (22.8 Normal, 170 cm, 66 kg)? This cannot be undone.']);
     assert.deepEqual(rowsIn(storage), [MORNING, OLDER]);
     assert.equal(storage.getItem('bmi-theme'), 'dark');
     assert.deepEqual(shown(page).map((item) => item.at(-1)), ['morning', 'morning, older']);
@@ -338,8 +338,61 @@ describe('deleting one measurement', () => {
     const [button] = deleteButtons(page);
     assert.equal(button.textContent, 'Delete');
     assert.equal(button.type, 'button');
-    assert.equal(button.getAttribute('aria-label'), 'Delete measurement 2026-12-24 09:35, 22.5 Normal');
+    assert.equal(button.getAttribute('aria-label'), 'Delete measurement 2026-12-24 09:35, 22.5 Normal, 170 cm, 65 kg');
     assert.equal(shown(page)[0].at(-1), note);
+  });
+
+  test('two measurements from the same minute with the same BMI can be told apart', () => {
+    const questions = [];
+    const page = loadPage({
+      saved: savedRows(['2026-12-24 09:35', 170, 65, ''], ['2026-12-24 09:35', 170, 65.1, '']),
+      confirm: (question) => { questions.push(question); return false; },
+    });
+    for (const button of deleteButtons(page)) button.click();
+    assert.deepEqual(questions, [
+      'Delete the measurement from 2026-12-24 09:35 (22.5 Normal, 170 cm, 65 kg)? This cannot be undone.',
+      'Delete the measurement from 2026-12-24 09:35 (22.5 Normal, 170 cm, 65.1 kg)? This cannot be undone.',
+    ]);
+    assert.deepEqual(deleteButtons(page).map((button) => button.getAttribute('aria-label')), [
+      'Delete measurement 2026-12-24 09:35, 22.5 Normal, 170 cm, 65 kg',
+      'Delete measurement 2026-12-24 09:35, 22.5 Normal, 170 cm, 65.1 kg',
+    ]);
+  });
+
+  test('after searching and clearing the search, the list and its buttons are right again', () => {
+    const storage = fakeStorage(savedRows(MORNING, EVENING, OLDER));
+    const page = loadPage({ storage });
+    const all = shown(page);
+    // Lists of the same length with other measurements, and an empty one.
+    for (const [query, expected] of [['evening', [all[1]]], ['older', [all[2]]], ['no such text', []], ['morning', [all[0], all[2]]], ['', all]]) {
+      search(page, query);
+      assert.deepEqual(shown(page), expected, `search ${JSON.stringify(query)}`);
+    }
+    deleteButtons(page)[1].click();
+    assert.deepEqual(rowsIn(storage), [MORNING, OLDER]);
+    assert.deepEqual(shown(page), [all[0], all[2]]);
+  });
+
+  test('a search that lists the same measurements leaves the list alone', () => {
+    const page = loadPage({ saved: savedRows(MORNING, EVENING, OLDER) });
+    const list = page.element('records-list');
+    search(page, 'morn');
+    const before = [...list.children];
+    list.replaceChildren = () => assert.fail('the list was replaced');
+    search(page, 'morning');
+    assert.equal(before.length, 2);
+    assert.ok(before.every((item, index) => item === list.children[index]));
+  });
+
+  test('when another tab changes a measurement, neither the old one nor its button stays', () => {
+    const storage = fakeStorage(savedRows(MORNING, OLDER));
+    const page = loadPage({ storage });
+    storage.setItem(KEY, savedRows(EVENING, OLDER)[KEY]);
+    page.storageChanged(KEY);
+    assert.deepEqual(shown(page).map((item) => item.at(-1)), ['evening', 'morning, older']);
+    deleteButtons(page)[0].click();
+    assert.equal(text(page, 'records-message'), 'Measurement deleted.');
+    assert.deepEqual(rowsIn(storage), [OLDER]);
   });
 });
 

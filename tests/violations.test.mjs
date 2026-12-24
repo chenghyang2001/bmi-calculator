@@ -88,7 +88,8 @@ const violations = [
   ['Reset keeps an unsaved note (PR #12)', 'src/records-panel.js', replace('element("bmi-form").addEventListener("reset"', 'element("bmi-form").addEventListener("never"'), 'records-page', 'Reset discards a note'],
   ['Delete removes every measurement of that date', 'src/records.js', replace('keyOf(other) !== key', 'other.date !== record.date'), 'records', 'removes only record 1 of 4'],
   ['Delete loses what another tab added', 'src/records-panel.js', replace('Records.removeRecord(loaded.records, record)', 'Records.removeRecord(records, record)'), 'records-page', 'a measurement that another tab added is kept'],
-  ['note in the label of the Delete button', 'src/records-panel.js', replace('`Delete measurement ${record.date}, ${result}`', '`Delete measurement ${record.date}, ${result} ${record.note}`'), 'records-page', 'never contains the note'],
+  ['note in the label of the Delete button', 'src/records-panel.js', replace('`Delete measurement ${record.date}, ${result}, ${size}`', '`Delete measurement ${record.date}, ${result}, ${size} ${record.note}`'), 'records-page', 'never contains the note'],
+  ['old list kept when the search finds as many others', 'src/records-panel.js', replace(' && items.every((item, index) => item === before[index])', ''), 'records-page', 'after searching and clearing the search'],
 ];
 
 function temporaryFolder(t) {
