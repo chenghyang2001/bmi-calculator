@@ -165,6 +165,25 @@ describe('search and delete', () => {
     assert.equal(text(page, 'records-count'), '1 of 2 measurements match.');
   });
 
+  test('a search in progress also covers measurements saved, changed in another tab or deleted', () => {
+    const storage = fakeStorage();
+    const page = loadPage({ storage });
+    const notes = () => shown(page).map((item) => item.at(-1));
+    save(page, '170', '65', 'morning 1');
+    page.element('records-search').value = 'morn';
+    save(page, '170', '66', 'morning 2');
+    assert.deepEqual(notes().sort(), ['morning 1', 'morning 2']);
+
+    save(loadPage({ storage }), '170', '67', 'morning 3');
+    page.storageChanged(KEY);
+    assert.deepEqual(notes().sort(), ['morning 1', 'morning 2', 'morning 3']);
+
+    page.element('records-delete').click();
+    page.element('records-search').value = 'morn';
+    page.element('records-search').dispatch('input');
+    assert.deepEqual(notes(), []);
+  });
+
   test('a long list shows the newest 100', async () => {
     const page = loadPage();
     const rows = Array.from({ length: 1234 }, (_, index) => `2026-12-24,170,${10 + index / 10},`);
