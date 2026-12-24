@@ -92,6 +92,27 @@
       outline-offset: 2px;
     }
 
+    .units,
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .units {
+      margin-bottom: 1rem;
+    }
+
+    .units button {
+      padding: 0.5rem;
+    }
+
+    .units button[aria-pressed="false"] {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--line);
+      color: var(--accent);
+    }
+
     #error {
       margin: 1rem 0 0;
       color: var(--error);
@@ -129,11 +150,34 @@
     <p class="intro">Enter your height and weight to find your body mass index.</p>
 
     <form id="bmi-form" novalidate>
-      <label for="height">Height (cm)</label>
-      <input id="height" type="text" inputmode="decimal" autocomplete="off">
+      <div class="units" role="group" aria-label="Units">
+        <button id="unit-metric" type="button" aria-pressed="true">Metric</button>
+        <button id="unit-imperial" type="button" aria-pressed="false">Imperial</button>
+      </div>
 
-      <label for="weight">Weight (kg)</label>
-      <input id="weight" type="text" inputmode="decimal" autocomplete="off">
+      <div id="metric-fields">
+        <label for="height">Height (cm)</label>
+        <input id="height" type="text" inputmode="decimal" autocomplete="off">
+
+        <label for="weight">Weight (kg)</label>
+        <input id="weight" type="text" inputmode="decimal" autocomplete="off">
+      </div>
+
+      <div id="imperial-fields" hidden>
+        <div class="field-row">
+          <div>
+            <label for="height-ft">Height (ft)</label>
+            <input id="height-ft" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+          <div>
+            <label for="height-in">Height (in)</label>
+            <input id="height-in" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+
+        <label for="weight-lb">Weight (lb)</label>
+        <input id="weight-lb" type="text" inputmode="decimal" autocomplete="off">
+      </div>
 
       <button id="calculate" type="submit">Calculate</button>
       <button id="reset-btn" type="reset">Reset</button>
@@ -151,16 +195,17 @@
   </main>
 
   <script src="src/bmi.js"></script>
+  <script src="src/units.js"></script>
+  <script src="src/unit-switch.js"></script>
   <script>
     document.getElementById("bmi-form").addEventListener("submit", (event) => {
       event.preventDefault();
 
-      const heightRaw = document.getElementById("height").value;
-      const weightRaw = document.getElementById("weight").value;
       const errorEl = document.getElementById("error");
       const resultEl = document.getElementById("result");
 
-      const outcome = Bmi.evaluateInputs(heightRaw, weightRaw);
+      const input = UnitSwitch.readMetric();
+      const outcome = input.ok ? Bmi.evaluateInputs(input.heightRaw, input.weightRaw) : input;
       if (!outcome.ok) {
         errorEl.textContent = outcome.error;
         errorEl.hidden = false;
@@ -176,7 +221,7 @@
 
     // A result belongs to the values it was calculated from, so editing either
     // one hides it. An error stays: it says what still has to be fixed.
-    for (const id of ["height", "weight"]) {
+    for (const id of ["height", "weight", "height-ft", "height-in", "weight-lb"]) {
       document.getElementById(id).addEventListener("input", () => {
         document.getElementById("result").hidden = true;
       });

@@ -75,10 +75,13 @@ function fakeStorage(saved) {
 
 function fakeElement() {
   const listeners = [];
+  const attributes = new Map();
   return {
     value: '',
     textContent: '',
     hidden: false,
+    setAttribute: (name, value) => attributes.set(name, String(value)),
+    getAttribute: (name) => attributes.get(name) ?? null,
     dataset: {},
     addEventListener: (type, listener) => listeners.push([type, listener]),
     dispatch(type) {
