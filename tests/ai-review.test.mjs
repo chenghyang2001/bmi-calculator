@@ -100,6 +100,8 @@ test('without a secret, the review job is skipped rather than passed', () => {
   const { text } = workflows.find(({ name }) => name === 'ai-review.yml');
   const job = text.slice(text.indexOf('\n  review:'));
   assert.match(job, /^ {4}if: needs\.setup\.outputs\.has_secret == 'true'$/m);
+  // A skipped job shows its name as written, so it must say so without expressions.
+  assert.match(job, /^ {4}name: 審查結論（Skipped＝略過，未審查）$/m);
   assert.doesNotMatch(text, /continue-on-error/);
 });
 
