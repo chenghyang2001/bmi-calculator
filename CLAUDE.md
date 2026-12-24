@@ -17,6 +17,8 @@ node tools/run-checks.mjs
 | 路徑 | 內容 |
 | --- | --- |
 | `src/bmi.js` | 計算、分類、輸入驗證。全是純函式，不碰 DOM、儲存或網路 |
+| `src/records.js` | 測量紀錄的驗證、搜尋、CSV 與儲存格式。全是純函式 |
+| `src/records-panel.js`、`src/records.css` | 測量紀錄區塊：接畫面、`localStorage`、檔案匯入匯出 |
 | `src/units.js` | 英制（ft、in、lb）與公制的換算和英制輸入驗證，純函式 |
 | `src/unit-switch.js` | Metric／Imperial 按鈕與欄位的接線；`UnitSwitch.readMetric()` 是讀取表單的唯一入口 |
 | `src/theme.css` | 所有顏色（淺色與深色各一個值）與切換按鈕的樣式 |
@@ -57,6 +59,10 @@ node tools/run-checks.mjs
 - 可接受範圍（含端點）：身高 50–300 cm、體重 10–650 kg。
 - 深色模式預設跟隨系統；使用者切換後記在 localStorage 的 `bmi-theme`（只存 `light` 或 `dark`）。切回和系統相同的主題時會刪除紀錄，恢復跟隨系統。
 - 介面文字用英文。
+- 測量紀錄一律以公制儲存與匯出，只存日期、身高、體重、備註；BMI 與分類每次重算，匯入時忽略 CSV 裡的這兩欄。
+- CSV 匯入：好的列照收，壞的列逐列報錯，已存在的相同紀錄略過，所以修正後的檔案可以整份再匯入。
+- CSV 匯出會在可能被試算表當成公式的備註前加 `'`（包括分號或逗號後、中間夾引號或隱形字元的寫法），匯入時還原。單次匯入最多 100,000 列。備註與匯入內容不受信任，只能用 `textContent` 顯示。
+- 讀不懂的既有紀錄不可覆寫，只有使用者按 Delete all 才刪除。
 
 ## 規則
 
