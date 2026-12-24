@@ -11,7 +11,7 @@
 
 #records h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: min(1.25rem, 9vw);
   line-height: 1.2;
 }
 

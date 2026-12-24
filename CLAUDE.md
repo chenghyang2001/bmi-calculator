@@ -12,6 +12,16 @@ node tools/run-checks.mjs
 
 有測試失敗、被 skip、標成 todo，或某個測試檔沒有任何測試，指令都會以 exit 1 結束。
 
+改到畫面、樣式或操作流程時，另外跑版面檢查（CI 是 `.github/workflows/layout.yml`）：
+
+```
+npm ci --prefix tools/layout --ignore-scripts
+tools/layout/node_modules/.bin/playwright install --only-shell chromium
+node tools/layout/check.mjs --screenshots <資料夾>
+```
+
+它用 Chromium 開啟 `index.html`，在每種螢幕尺寸操作一次所有功能，每一步都量測有沒有橫向捲動、超出邊界、被切掉、重疊或太小的按鈕。`--screenshots` 可省略。exit 0 是通過，1 是失敗，2 是缺 Playwright 或瀏覽器而沒有執行（`NOT RUN`），不可當成通過。Playwright 只是開發工具，`tools/run-checks.mjs` 不需要它。
+
 ## 架構
 
 | 路徑 | 內容 |
@@ -33,7 +43,9 @@ node tools/run-checks.mjs
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
 | `tests/helpers/random.mjs` | 固定種子的亂數產生器，以及強制至少 200 輪的 `rounds()` |
 | `tools/run-checks.mjs` | 統一檢查指令 |
-| `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml` |
+| `tools/layout/` | 版面檢查：`check.mjs` 是操作流程與螢幕尺寸，`measure.mjs` 是在頁面內執行的版面判斷，套件版本固定在 `package-lock.json` |
+| `tools/bench-search.mjs`、`docs/search-performance.md` | 5 萬筆紀錄逐字搜尋的量測指令（需要 Playwright，不在統一檢查內）與結果 |
+| `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml`。版面檢查另有 `layout.yml` |
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
 | `docs/ai-review.md` | AI 審查的看法、secret 設定步驟、安全設計與限制；改 workflow 前先讀 |
 | `docs/review-findings.md` | 過去審查意見的統計、每一筆的連結，以及由此而來的檢查規則 |
@@ -46,6 +58,7 @@ node tools/run-checks.mjs
 - `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
 - `index.html` 載入 script 只能寫成 `<script src="src/檔名.js">`，測試會擋掉其他寫法，包括外部網址。
 - 顏色只在 `src/theme.css` 用 `light-dark(淺色, 深色)` 定義，其他地方一律用 `var(--名稱)`，新元素就會自動支援深色模式。測試會擋掉寫死的顏色、未定義的變數和不足的對比度；新增文字與背景的組合時，要加進 `tests/theme.test.mjs` 的對比清單。
+- 尺寸用 `rem`，寬度不可寫死：手機把文字放大到 200% 時不可破版。`min(…rem, …vw)` 的 `vw` 上限就是為此而設，不可拿掉。
 - `src/theme.js` 必須在 `<head>` 載入，才能在第一次繪製前套用主題，避免閃爍。
 - 假 DOM 只支援頁面目前用到的功能。頁面用到新的瀏覽器 API 時，在 `tests/helpers/page.mjs` 補上。
 
@@ -56,6 +69,8 @@ node tools/run-checks.mjs
 每個測試檔至少要有一個反例：在 `tests/violations.test.mjs` 的 `violations` 加一列，寫明改哪個檔、怎麼違規、哪個測試必須失敗。沒有反例，檢查指令會失敗。反例因為程式改寫而套用不上時，更新那一列，不可刪除。
 
 亂數測試一律用 `for (const round of rounds(ROUNDS))`，低於 200 輪會失敗。新增 eval 題時，把 `MIN_QUESTIONS` 調高到新的題數，不可調低。
+
+新增畫面功能時，也在 `tools/layout/check.mjs` 的 `useEveryFeature` 加上操作步驟。
 
 性質測試和 eval 的預期值都獨立於 `src/bmi.js`，不可改成從程式匯入或複製程式的輸出。性質測試失敗時，訊息會附種子、輪次和輸入值，重跑會得到同樣的結果。
 
@@ -73,6 +88,7 @@ node tools/run-checks.mjs
 - 測量紀錄一律以公制儲存與匯出，只存日期、身高、體重、備註；BMI 與分類每次重算，匯入時忽略 CSV 裡的這兩欄。
 - CSV 匯入：好的列照收，壞的列逐列報錯，已存在的相同紀錄略過，所以修正後的檔案可以整份再匯入。
 - CSV 匯出會在可能被試算表當成公式的備註前加 `'`（包括分號或逗號後、中間夾引號或隱形字元的寫法），匯入時還原。單次匯入最多 100,000 列。備註與匯入內容不受信任，只能用 `textContent` 顯示。
+- 搜尋用 `Records.createSearch(records)` 產生，紀錄變動時要重新產生；`records-panel.js` 只能透過 `show()` 更換紀錄，否則搜尋會用到舊資料。改到搜尋或清單畫面時，重跑 `node tools/bench-search.mjs`，搜尋＋畫面更新的 p95 要低於 16 ms。
 - 讀不懂的既有紀錄不可覆寫，只有使用者按 Delete all 才刪除。
 
 ## 規則
