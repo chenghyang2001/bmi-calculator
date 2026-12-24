@@ -1,0 +1,25 @@
+name: Layout
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # The versions and checksums are fixed in tools/layout/package-lock.json.
+      - name: Install Playwright
+        run: |
+          npm ci --prefix tools/layout --ignore-scripts --no-audit --no-fund
+          tools/layout/node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - name: Check the layout
+        run: node tools/layout/check.mjs
