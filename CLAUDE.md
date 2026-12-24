@@ -95,6 +95,8 @@ node tools/layout/check.mjs --screenshots <資料夾>
 - CSV 匯出會在可能被試算表當成公式的備註前加 `'`（包括分號或逗號後、中間夾引號或隱形字元的寫法），匯入時還原。單次匯入最多 100,000 列。備註與匯入內容不受信任，只能用 `textContent` 顯示。
 - 新增任何紀錄來源（例如新的匯入格式或儲存位置）都必須經過 `Records.createRecord()`，不可自行組出紀錄物件：搜尋不會重新驗證紀錄。
 - 搜尋用 `Records.createSearch(records)` 產生，紀錄變動時要重新產生；`records-panel.js` 只能透過 `show()` 更換紀錄，否則搜尋會用到舊資料。改到搜尋或清單畫面時，重跑 `node tools/bench-search.mjs`，搜尋＋畫面更新的 p95 要低於 16 ms。
+- 刪除單筆用 `Records.removeRecord()`，和匯入略過重複紀錄用同一個鍵（日期、身高、體重、備註）。刪除前要重新讀取 `localStorage`，保留其他分頁新增的紀錄；刪掉最後一筆時移除整個鍵，和 Delete all 後相同。
+- 每列的 Delete 按鈕共用 `#records-list` 上的一個監聽，不可每列各掛一個：每打一個搜尋字最多重繪 100 列。按鈕的 `aria-label` 不放備註。
 - 讀不懂的既有紀錄不可覆寫，只有使用者按 Delete all 才刪除。
 
 ## 規則

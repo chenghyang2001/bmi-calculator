@@ -155,6 +155,14 @@ async function useEveryFeature(page, step) {
   const exported = readFileSync(await download.path(), 'utf8');
   assert.equal(exported.trimEnd().split('\r\n').length, 125, 'a header and 124 exported rows');
 
+  // After the export, so that its count and the lists above stay the same.
+  page.once('dialog', (dialog) => dialog.accept());
+  await at('records-list').getByRole('button', { name: /^Delete measurement 2026-12-24 09:35, / }).first().click();
+  await see('records-message', 'Measurement deleted.');
+  await see('records-count', '123 measurements, newest 100 shown.');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'records-heading');
+  await step('one measurement deleted');
+
   page.once('dialog', (dialog) => dialog.accept());
   await at('records-delete').click();
   await see('records-count', 'No saved measurements yet.');

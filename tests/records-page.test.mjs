@@ -27,8 +27,13 @@ async function importBytes(page, bytes, size = bytes.length) {
 }
 const importText = (page, text) => importBytes(page, new TextEncoder().encode(text));
 
+// The texts of each listed measurement, without its Delete button.
 const shown = (page) => page.element('records-list').children
-  .map((item) => item.children.map(({ textContent }) => textContent));
+  .map((item) => item.children.filter(({ tagName }) => tagName !== 'BUTTON').map(({ textContent }) => textContent));
+const deleteButtons = (page) => page.element('records-list').children
+  .map((item) => item.children.find(({ tagName }) => tagName === 'BUTTON'));
+const savedRows = (...rows) => ({ [KEY]: JSON.stringify({ version: 1, rows }) });
+const rowsIn = (storage) => JSON.parse(storage.getItem(KEY)).rows;
 const text = (page, id) => (page.element(id).hidden ? '' : page.element(id).textContent);
 
 describe('saving', () => {
@@ -206,6 +211,135 @@ describe('search and delete', () => {
     assert.equal(shown(confirmed).length, 0);
     assert.deepEqual(storage.entries(), { 'bmi-theme': 'dark' });
     assert.equal(text(confirmed, 'records-count'), 'No saved measurements yet.');
+  });
+});
+
+describe('deleting one measurement', () => {
+  const MORNING = ['2026-12-24 09:35', 170, 65, 'morning'];
+  const EVENING = ['2026-12-24 09:35', 170, 66, 'evening'];
+  const OLDER = ['2026-12-01', 160, 64, 'morning, older'];
+  const search = (page, query) => {
+    page.element('records-search').value = query;
+    page.element('records-search').dispatch('input');
+  };
+
+  test('Delete removes only that measurement, after a confirmation that names its date', () => {
+    const storage = fakeStorage({ 'bmi-theme': 'dark', ...savedRows(MORNING, EVENING, OLDER) });
+    const questions = [];
+    const page = loadPage({ storage, confirm: (question) => { questions.push(question); return true; } });
+    deleteButtons(page)[1].click();
+
+    assert.deepEqual(questions, ['Delete the measurement from 2026-12-24 09:35? This cannot be undone.']);
+    assert.deepEqual(rowsIn(storage), [MORNING, OLDER]);
+    assert.equal(storage.getItem('bmi-theme'), 'dark');
+    assert.deepEqual(shown(page).map((item) => item.at(-1)), ['morning', 'morning, older']);
+    assert.equal(text(page, 'records-count'), '2 measurements.');
+    assert.equal(text(page, 'records-message'), 'Measurement deleted.');
+    assert.equal(page.focusedId(), 'records-heading');
+  });
+
+  test('refusing the confirmation changes nothing', () => {
+    const storage = fakeStorage(savedRows(MORNING, EVENING));
+    const before = storage.entries();
+    const page = loadPage({ storage, confirm: () => false });
+    deleteButtons(page)[0].click();
+    assert.deepEqual(storage.entries(), before);
+    assert.equal(shown(page).length, 2);
+    assert.equal(text(page, 'records-message'), '');
+    assert.equal(page.focusedId(), null);
+  });
+
+  test('a click beside the button asks and deletes nothing', () => {
+    const storage = fakeStorage(savedRows(MORNING));
+    const page = loadPage({ storage, confirm: () => assert.fail('asked for confirmation') });
+    page.element('records-list').children[0].children[0].click();
+    page.element('records-list').click();
+    assert.deepEqual(rowsIn(storage), [MORNING]);
+  });
+
+  test('during a search, the listed measurement is deleted and the search stays', () => {
+    const storage = fakeStorage(savedRows(EVENING, MORNING, OLDER));
+    const page = loadPage({ storage });
+    search(page, 'evening');
+    search(page, 'morning');
+    deleteButtons(page)[0].click();
+    assert.deepEqual(rowsIn(storage), [EVENING, OLDER]);
+    assert.equal(page.element('records-search').value, 'morning');
+    assert.deepEqual(shown(page).map((item) => item.at(-1)), ['morning, older']);
+    assert.equal(text(page, 'records-count'), '1 of 2 measurements match.');
+  });
+
+  test('deleting the last measurement leaves the same storage as Delete all', () => {
+    const storage = fakeStorage({ 'bmi-theme': 'dark', ...savedRows(MORNING) });
+    const page = loadPage({ storage });
+    deleteButtons(page)[0].click();
+    assert.deepEqual(storage.entries(), { 'bmi-theme': 'dark' });
+    assert.equal(text(page, 'records-count'), 'No saved measurements yet.');
+    assert.equal(page.element('records-delete').hidden, true);
+  });
+
+  test('a measurement that another tab added is kept and shown', () => {
+    const storage = fakeStorage(savedRows(MORNING));
+    const page = loadPage({ storage });
+    storage.setItem(KEY, savedRows(MORNING, OLDER)[KEY]);
+    deleteButtons(page)[0].click();
+    assert.deepEqual(rowsIn(storage), [OLDER]);
+    assert.deepEqual(shown(page).map((item) => item.at(-1)), ['morning, older']);
+  });
+
+  test('a measurement that another tab already deleted is reported and no longer listed', () => {
+    const storage = fakeStorage(savedRows(MORNING, OLDER));
+    const page = loadPage({ storage });
+    storage.setItem(KEY, savedRows(OLDER)[KEY]);
+    deleteButtons(page)[0].click();
+    assert.equal(text(page, 'records-message'), 'This measurement was already deleted.');
+    assert.deepEqual(rowsIn(storage), [OLDER]);
+    assert.deepEqual(shown(page).map((item) => item.at(-1)), ['morning, older']);
+    assert.equal(page.focusedId(), 'records-heading');
+  });
+
+  const refuse = () => { throw new Error('storage is read-only'); };
+  for (const [what, rows] of [['one of two measurements', [MORNING, OLDER]], ['the last measurement', [MORNING]]]) {
+    test(`when storage refuses to delete ${what}, it is reported and stays listed`, () => {
+      const storage = { ...fakeStorage(savedRows(...rows)), setItem: refuse, removeItem: refuse };
+      const page = loadPage({ storage });
+      deleteButtons(page)[0].click();
+      assert.equal(text(page, 'records-error'), "Nothing was deleted: the browser's storage could not be changed.");
+      assert.equal(text(page, 'records-message'), '');
+      assert.deepEqual(rowsIn(storage), rows);
+      assert.equal(shown(page).length, rows.length);
+    });
+  }
+
+  test('storage that became unreadable is reported and not overwritten', () => {
+    const storage = fakeStorage(savedRows(MORNING, OLDER));
+    const page = loadPage({ storage });
+    storage.setItem(KEY, '{"version":2}');
+    deleteButtons(page)[0].click();
+    assert.match(text(page, 'records-error'), /could not be read/);
+    assert.equal(storage.getItem(KEY), '{"version":2}');
+  });
+
+  test('the form, the result and an unsaved note stay as they are', () => {
+    const page = loadPage({ saved: savedRows(MORNING) });
+    calculate(page, '180', '80');
+    page.element('record-note').value = 'draft';
+    deleteButtons(page)[0].click();
+    assert.equal(page.element('height').value, '180');
+    assert.equal(page.element('weight').value, '80');
+    assert.equal(text(page, 'bmi-value'), '24.7');
+    assert.equal(page.element('record-form').hidden, false);
+    assert.equal(page.element('record-note').value, 'draft');
+  });
+
+  test('the button names its measurement, but never contains the note', () => {
+    const note = '"><img src=x onerror=alert(1)>';
+    const page = loadPage({ saved: savedRows(['2026-12-24 09:35', 170, 65, note]) });
+    const [button] = deleteButtons(page);
+    assert.equal(button.textContent, 'Delete');
+    assert.equal(button.type, 'button');
+    assert.equal(button.getAttribute('aria-label'), 'Delete measurement 2026-12-24 09:35, 22.5 Normal');
+    assert.equal(shown(page)[0].at(-1), note);
   });
 });
 
