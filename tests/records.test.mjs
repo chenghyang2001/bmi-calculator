@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import Records from '../src/records.js';
 import { createRandom } from './helpers/random.mjs';
 
-const { createRecord, addRecords, searchRecords, toCsv, fromCsv, serialize, deserialize } = Records;
+const { createRecord, addRecords, createSearch, toCsv, fromCsv, serialize, deserialize } = Records;
 
 const record = (date, heightCm, weightKg, note = '') => ({ date, heightCm, weightKg, note });
 const HEADER = 'date,height_cm,weight_kg,bmi,category,note';
@@ -68,7 +68,8 @@ describe('addRecords', () => {
   });
 });
 
-describe('searchRecords', () => {
+describe('createSearch', () => {
+  const searchRecords = (records, query) => createSearch(records)(query);
   const records = [
     record('2026-12-24 09:35', 170, 65, 'After Lunch (100%)'), // Normal
     record('2026-11-02 07:00', 160, 90, '早餐前'), // Obese

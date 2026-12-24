@@ -76,12 +76,14 @@ function percentile(samples, fraction) {
 
 function measureInPage({ keystrokes, passes }) {
   const records = Records.deserialize(localStorage.getItem('bmi-calculator.records'));
+  // Versions before createSearch() had searchRecords(records, query).
+  const search = Records.createSearch?.(records) ?? ((query) => Records.searchRecords(records, query));
   const input = document.getElementById('records-search');
   const samples = { search: [], update: [] };
   for (let pass = 0; pass < passes; pass += 1) {
     for (const query of keystrokes) {
       const start = performance.now();
-      Records.searchRecords(records, query);
+      search(query);
       samples.search.push(performance.now() - start);
     }
     for (const query of keystrokes) {

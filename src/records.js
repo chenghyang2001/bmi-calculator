@@ -96,22 +96,29 @@ const Records = (() => {
     return { records, addedCount: fresh.length, duplicateCount: added.length - fresh.length };
   }
 
-  // Case-insensitive text search in the date, the category and the note. An
-  // empty query matches everything. Keeps the order.
+  // Returns a function that takes a query and returns the matching records, in
+  // the same order: a case-insensitive text search in the date, the category and
+  // the note. An empty query matches everything. Make a new one when the list
+  // changes.
   //
-  // Runs over every record for each typed character, so it compares the query
-  // with the four category names once, and works out a record's category only
-  // when that can decide the match. Records are already validated, so it does
-  // not need the much slower evaluateInputs().
-  function searchRecords(records, query) {
-    const needle = query.trim().toLowerCase();
-    if (needle === "") return records;
-    const categories = CATEGORIES.filter((category) => category.toLowerCase().includes(needle));
-    return records.filter((record) =>
-      record.date.includes(needle)
-      || record.note.toLowerCase().includes(needle)
-      || (categories.length > 0
-        && categories.includes(getCategory(calculateBmi(record.heightCm, record.weightKg)))));
+  // The search runs over every record for each typed character, so the
+  // lower-case text is made once, here. The query is compared with the four
+  // category names once, and a record's category is worked out only when that can
+  // decide the match. Records are already validated, so that does not need the
+  // much slower evaluateInputs().
+  function createSearch(records) {
+    // Neither part can contain a line break, so no match runs across it.
+    const texts = records.map(({ date, note }) => `${date}\n${note}`.toLowerCase());
+
+    return (query) => {
+      const needle = query.trim().toLowerCase();
+      if (needle === "") return records;
+      const categories = CATEGORIES.filter((category) => category.toLowerCase().includes(needle));
+      return records.filter((record, index) =>
+        texts[index].includes(needle)
+        || (categories.length > 0
+          && categories.includes(getCategory(calculateBmi(record.heightCm, record.weightKg)))));
+    };
   }
 
   // --- CSV ---
@@ -256,7 +263,7 @@ const Records = (() => {
     createRecord,
     describeRecord,
     addRecords,
-    searchRecords,
+    createSearch,
     toCsv,
     fromCsv,
     serialize,
