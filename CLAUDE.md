@@ -55,7 +55,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 | `docs/boris-method.md` | 工作方法示範的成果、PR 連結、實測數字與限制，是 2026-12-24 的紀錄 |
 | `README.md`、`docs/user-guide.md` | 給使用者看的介紹與操作說明；改到畫面文字或行為時要一起更新 |
 
-- 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
+- 頁面的結果只來自 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。另外只用 `Bmi.looksSwapped()` 決定是否顯示填反提醒，它不影響結果。
 - 內部一律公制，英制只在輸入與顯示時換算。頁面用 `UnitSwitch.readMetric()` 取得公制文字，再交給 `Bmi.evaluateInputs()`；要儲存或匯出身高體重時也用它，不要直接讀欄位。
 - 切換單位時，欄位顯示的是四捨五入到小數一位的換算值，計算仍用使用者最後輸入的那個單位的原始值，所以切換不會改變 BMI 或分類。
 - 英制的範圍就是公制範圍，不另訂一套。英尺只收整數，因為 `5.11` 常被用來表示 5 呎 11 吋。
@@ -86,6 +86,8 @@ node tools/layout/check.mjs --screenshots <資料夾>
 - 顯示的 BMI 一律用 `Bmi.formatBmi(bmi)`，四捨五入到小數一位，不可直接用 `toFixed(1)`：200 cm／89.8 kg 剛好是 22.45，浮點數卻略小，會少顯示 0.1。它同樣加 `1e-9` 容差，只影響顯示，不影響分類。
 - 輸入接受小數逗號（`172,5`）和全形數字、小數點與正負號（`１７２．５`）。逗號一律當小數點，不當千分位，所以 `65,000` 是 65，`65,000.5` 不是數字。
 - 編輯身高或體重後，舊結果會隱藏，直到再按 Calculate。錯誤訊息會保留，因為可能是另一欄的錯。
+- 身高體重可能填反時只提醒、不阻擋：目前的輸入超出範圍或 BMI 大於 100，而且對調後的 BMI 在 10–60（含端點）才提醒。寧可漏提醒也不誤報，所以 BMI 80 不提醒。只在公制畫面按 Calculate 後判斷；編輯、Reset、切換單位時隱藏。
+- 按下按鈕後才出現的提醒，要放在一直顯示的 `role="status"` 外層裡，只切換內層的 `hidden`：螢幕閱讀器不一定會唸出整個從隱藏變成顯示的 live region。
 - 超長的數字（例如 400 位數）顯示超出範圍，不是「must be a number」。
 - 可接受範圍（含端點）：身高 50–300 cm、體重 10–650 kg。
 - 深色模式預設跟隨系統；使用者切換後記在 localStorage 的 `bmi-theme`（只存 `light` 或 `dark`）。切回和系統相同的主題時會刪除紀錄，恢復跟隨系統。

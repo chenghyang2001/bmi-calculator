@@ -85,8 +85,16 @@ async function useEveryFeature(page, step) {
   await see('bmi-value', '2600.0');
   await step('largest possible result');
 
+  await at('height').fill('65');
+  await at('weight').fill('170');
+  await at('calculate').click();
+  await see('bmi-value', '402.4');
+  await see('swap-hint', 'Height and weight look swapped. Please check both fields.');
+  await step('swap hint');
+
   await at('height').fill('170');
   await seeHidden('result');
+  await seeHidden('swap-hint');
   await at('weight').fill('65');
   await at('calculate').click();
   await see('bmi-value', '22.5');

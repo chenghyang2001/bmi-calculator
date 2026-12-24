@@ -123,6 +123,10 @@
       color: var(--error);
     }
 
+    #swap-hint {
+      margin: 1rem 0 0;
+    }
+
     #result {
       margin-top: 1.5rem;
       text-align: center;
@@ -192,6 +196,10 @@
     <p id="error" role="alert" hidden></p>
 
     <div role="status">
+      <p id="swap-hint" hidden>Height and weight look swapped. Please check both fields.</p>
+    </div>
+
+    <div role="status">
       <div id="result" hidden>
         <p>Your BMI</p>
         <p id="bmi-value"></p>
@@ -243,6 +251,14 @@
 
       const input = UnitSwitch.readMetric();
       const outcome = input.ok ? Bmi.evaluateInputs(input.heightRaw, input.weightRaw) : input;
+
+      // Only a hint next to the error or result, which stay as they are. Feet,
+      // inches and pounds are not mixed up this way, so imperial never shows it.
+      // Its role="status" wrapper is always visible: screen readers announce a
+      // change inside a live region, not a live region that appears.
+      document.getElementById("swap-hint").hidden =
+        !(UnitSwitch.isMetric() && input.ok && Bmi.looksSwapped(input.heightRaw, input.weightRaw));
+
       if (!outcome.ok) {
         errorEl.textContent = outcome.error;
         errorEl.hidden = false;
@@ -259,10 +275,12 @@
     });
 
     // A result belongs to the values it was calculated from, so editing either
-    // one hides it. An error stays: it says what still has to be fixed.
+    // one hides it, and the hint about them. An error stays: it says what still
+    // has to be fixed.
     for (const id of ["height", "weight", "height-ft", "height-in", "weight-lb"]) {
       document.getElementById(id).addEventListener("input", () => {
         document.getElementById("result").hidden = true;
+        document.getElementById("swap-hint").hidden = true;
         RecordsPanel.withdraw();
       });
     }
@@ -273,6 +291,7 @@
         document.getElementById(id).textContent = "";
       }
       document.getElementById("error").hidden = true;
+      document.getElementById("swap-hint").hidden = true;
       document.getElementById("result").hidden = true;
     });
 
