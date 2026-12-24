@@ -8,6 +8,8 @@ const Records = (() => {
   const { evaluateInputs, normalizeNumberText } = typeof module === "object" ? require("./bmi.js") : Bmi;
 
   const MAX_NOTE_LENGTH = 200;
+  // Without a limit, a small file of only line breaks uses gigabytes of memory.
+  const MAX_CSV_ROWS = 100_000;
   const CSV_COLUMNS = Object.freeze(["date", "height_cm", "weight_kg", "bmi", "category", "note"]);
   const REQUIRED_COLUMNS = ["date", "height_cm", "weight_kg"];
 
@@ -109,15 +111,17 @@ const Records = (() => {
 
   // Spreadsheets run a cell that starts with one of these as a formula, even
   // when the CSV field is quoted. A leading apostrophe makes it text. Notes also
-  // need one after a semicolon, which is the column separator in many regions.
-  // Apostrophes already in that place get one more, so importing restores the
-  // exact note.
+  // need one after a semicolon, which is the column separator in many regions,
+  // and after a comma, for readers that misjudge where the quoted note ends.
+  // Readers may also drop quotes, spaces and invisible characters (\p{C}) before
+  // the formula, so the apostrophe goes directly in front of it. One that is
+  // already there gets another, so importing restores the exact note.
   function escapeFormulas(text) {
-    return text.replace(/(^|;)(\s*'*)(?=[=+\-@＝＋－＠])/g, "$1$2'");
+    return text.replace(/(^|[;,])([\s"'\p{C}]*)(?=[=+\-@＝＋－＠])/gu, "$1$2'");
   }
 
   function unescapeFormulas(text) {
-    return text.replace(/(^|;)(\s*'*)'(?=[=+\-@＝＋－＠])/g, "$1$2");
+    return text.replace(/(^|[;,])([\s"'\p{C}]*)'(?=[=+\-@＝＋－＠])/gu, "$1$2");
   }
 
   // Starts with a byte order mark, without which Excel misreads non-English notes.
@@ -131,8 +135,8 @@ const Records = (() => {
   }
 
   // Splits CSV text into rows of { fields, error }, where error is null unless
-  // the quoting is broken.
-  function parseCsv(text) {
+  // the quoting is broken. Stops after `maxRows` rows.
+  function parseCsv(text, maxRows) {
     const rows = [];
     let at = 0;
 
@@ -143,7 +147,7 @@ const Records = (() => {
       return text.slice(start, at);
     }
 
-    while (at < text.length) {
+    while (at < text.length && rows.length < maxRows) {
       const row = { fields: [], error: null };
       for (;;) {
         let field = "";
@@ -179,7 +183,11 @@ const Records = (() => {
   // every rejected row. Rows are numbered as in a spreadsheet: the header is 1.
   // The bmi and category columns are ignored, because they follow from the rest.
   function fromCsv(text) {
-    const [header, ...rows] = parseCsv(text.replace(/^\uFEFF/, ""));
+    // One more than allowed for the header, and one more to notice the excess.
+    const [header, ...rows] = parseCsv(text.replace(/^\uFEFF/, ""), MAX_CSV_ROWS + 2);
+    if (rows.length > MAX_CSV_ROWS) {
+      return { ok: false, error: `The file has more than ${MAX_CSV_ROWS.toLocaleString("en")} rows.` };
+    }
     const names = (header?.fields ?? []).map((name) => name.trim().toLowerCase());
     if (header?.error || REQUIRED_COLUMNS.some((name) => !names.includes(name))) {
       return { ok: false, error: `The first row must name the columns ${REQUIRED_COLUMNS.join(", ")}.` };

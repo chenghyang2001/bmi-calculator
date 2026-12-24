@@ -112,6 +112,15 @@ describe('toCsv', () => {
     ["'=1", "''=1"],
     ['a;=1+1;b', "a;'=1+1;b"], // where the column separator is a semicolon
     ['a; ;-1', "a; ;'-1"],
+    // Some readers drop the quotes before the formula in the second column.
+    ['a;"=1+1;b', `a;""'=1+1;b`],
+    ['a;"" "=1+1', `a;"""" ""'=1+1`],
+    [`a;"'=1+1`, `a;""''=1+1`],
+    [`a;'"=1+1`, `a;'""'=1+1`],
+    ['"=1+1"', `""'=1+1""`],
+    ['a;\u200B=1+1', "a;\u200B'=1+1"], // zero-width space
+    ['a;\u00A0"@x', `a;\u00A0""'@x`],
+    ['a",=1+1', `a"",'=1+1`], // where a doubled quote ends the field
     ['a-1=b', 'a-1=b'],
     ["it's; fine", "it's; fine"],
   ];
@@ -198,8 +207,16 @@ describe('fromCsv', () => {
     });
   });
 
+  test('accepts 100,000 rows and refuses a file with more', () => {
+    const rows = (count) => `date,height_cm,weight_kg\n${'2026-12-24,170,65\n'.repeat(count)}`;
+    assert.equal(fromCsv(rows(100_000)).records.length, 100_000);
+    const refused = { ok: false, error: 'The file has more than 100,000 rows.' };
+    assert.deepEqual(fromCsv(rows(100_001)), refused);
+    assert.deepEqual(fromCsv('\n'.repeat(10_000_000)), refused);
+  });
+
   // Guards against backtracking on hostile files.
-  test('a field of 1,000,000 quotes, semicolons or spaces is rejected quickly', () => {
+  test('a field of 1,000,000 apostrophes, semicolons or spaces is rejected quickly', () => {
     const start = performance.now();
     for (const char of ["'", ';', ' ']) {
       const { errors } = importRows(`2026-12-24,170,65,,,x${char.repeat(1_000_000)}x`);
@@ -221,7 +238,7 @@ describe('stored format', () => {
 describe('round trips', () => {
   const SEED = 20261224;
   const ROUNDS = 1000;
-  const NOTE_CHARACTERS = [...'ab \'",;=+-@＝早😀<&\\\t'];
+  const NOTE_CHARACTERS = [...'ab \'"",;;=+-@＝早😀<&\\\u200B'];
 
   test(`random records survive CSV and storage unchanged (${ROUNDS} rounds, seed ${SEED})`, () => {
     const random = createRandom(SEED);
@@ -232,15 +249,21 @@ describe('round trips', () => {
         random.int(5000, 30000) / 100,
         // Unrounded, as after a conversion from pounds.
         random.int(23, 1433) * 0.45359237,
-        random.string(NOTE_CHARACTERS, 12).replaceAll('\t', '').trim(),
+        random.string(NOTE_CHARACTERS, 12).trim(),
       ));
-      formulaLike += records.filter(({ note }) => /(^|;)\s*'*[=+\-@＝]/.test(note)).length;
+      formulaLike += records.filter(({ note }) => /(^|[;,])[\s"'\u200B]*[=+\-@＝]/.test(note)).length;
       const context = `seed ${SEED}, round ${round}, ${JSON.stringify(records)}`;
 
       const csv = toCsv(records);
       assert.deepEqual(fromCsv(csv), { ok: true, records, errors: [] }, context);
-      // Quotes inside a note are doubled, so ," only occurs where a note starts.
-      assert.doesNotMatch(csv, /(;|,")\s*[=+\-@＝]/, context);
+      // Wherever a reader starts a new cell and however it treats quotes, the
+      // cell must not start with a formula.
+      for (const line of csv.trimEnd().split('\r\n').slice(1)) {
+        const note = line.split(',').slice(5).join(',');
+        for (const cell of note.split(/[;,]/)) {
+          assert.doesNotMatch(cell.replace(/[\s"\u200B]/g, ''), /^[=+\-@＝]/, context);
+        }
+      }
       assert.deepEqual(deserialize(serialize(records)), records, context);
     }
     assert.ok(formulaLike > 100, `only ${formulaLike} formula-like notes generated`);
