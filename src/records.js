@@ -80,10 +80,14 @@ const Records = (() => {
     return { bmiText, category };
   }
 
+  // Two records with the same key are the same measurement.
+  function keyOf(record) {
+    return JSON.stringify(toRow(record));
+  }
+
   // Adds records and keeps the newest first. Records that are already there are
   // skipped, so a corrected CSV can be imported again.
   function addRecords(existing, added) {
-    const keyOf = (record) => JSON.stringify(toRow(record));
     const seen = new Set(existing.map(keyOf));
     const fresh = added.filter((record) => {
       const key = keyOf(record);
@@ -94,6 +98,14 @@ const Records = (() => {
     const records = [...fresh, ...existing]
       .sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
     return { records, addedCount: fresh.length, duplicateCount: added.length - fresh.length };
+  }
+
+  // Leaves out one measurement and keeps the order of the others. removedCount
+  // is 0 when it is not there, for example because another tab deleted it.
+  function removeRecord(existing, record) {
+    const key = keyOf(record);
+    const records = existing.filter((other) => keyOf(other) !== key);
+    return { records, removedCount: existing.length - records.length };
   }
 
   // Returns a function that takes a query and returns the matching records, in
@@ -263,6 +275,7 @@ const Records = (() => {
     createRecord,
     describeRecord,
     addRecords,
+    removeRecord,
     createSearch,
     toCsv,
     fromCsv,

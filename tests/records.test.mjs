@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import Records from '../src/records.js';
 import { createRandom, rounds } from './helpers/random.mjs';
 
-const { createRecord, addRecords, createSearch, toCsv, fromCsv, serialize, deserialize } = Records;
+const { createRecord, addRecords, removeRecord, createSearch, toCsv, fromCsv, serialize, deserialize } = Records;
 
 const record = (date, heightCm, weightKg, note = '') => ({ date, heightCm, weightKg, note });
 const HEADER = 'date,height_cm,weight_kg,bmi,category,note';
@@ -65,6 +65,36 @@ describe('addRecords', () => {
 
   test('records that differ only in the note are both kept', () => {
     assert.equal(addRecords([record('2026-01-01', 170, 65)], [record('2026-01-01', 170, 65, 'x')]).addedCount, 1);
+  });
+});
+
+describe('removeRecord', () => {
+  // The same date throughout, so that only the whole record tells them apart.
+  const records = [
+    record('2026-12-24', 170, 65, 'a'),
+    record('2026-12-24', 170, 65, 'b'),
+    record('2026-12-24', 170, 66, 'a'),
+    record('2026-12-24', 171, 65, 'a'),
+  ];
+
+  for (const [index, removed] of records.entries()) {
+    test(`removes only record ${index + 1} of 4 with the same date, and keeps the order`, () => {
+      assert.deepEqual(removeRecord(records, { ...removed }), {
+        records: records.filter((other) => other !== removed),
+        removedCount: 1,
+      });
+    });
+  }
+
+  test('a record that is not there changes nothing', () => {
+    assert.deepEqual(removeRecord(records, record('2026-12-23', 170, 65, 'a')), { records, removedCount: 0 });
+    assert.deepEqual(removeRecord([], records[0]), { records: [], removedCount: 0 });
+  });
+
+  test('does not change the list it was given', () => {
+    const given = [...records];
+    removeRecord(given, records[1]);
+    assert.deepEqual(given, records);
   });
 });
 

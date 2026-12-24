@@ -153,16 +153,23 @@ Row 6: Weight is required.
 
 ## 刪除紀錄
 
-按 **Delete all**，再於確認視窗按確定，會刪除這個瀏覽器裡的全部紀錄。刪除後無法復原，需要保留的話請先匯出 CSV。
+刪除後無法復原，需要保留的話請先匯出 CSV。
 
-目前不能單獨刪除或修改一筆紀錄。替代做法是：
+- **刪除一筆**：按那筆紀錄的 **Delete**，確認視窗會顯示它的日期、BMI、分類、身高和體重，按確定後看到 **Measurement deleted.** 就完成了。清單只顯示最新的 100 筆，要刪除更早的紀錄時，請先用搜尋找到它。
+- **刪除全部**：按 **Delete all**，再於確認視窗按確定，會刪除這個瀏覽器裡的全部紀錄。搜尋中也一樣，不是只刪除符合搜尋的紀錄。
+
+如果那筆紀錄已經在另一個分頁刪除，會顯示 **This measurement was already deleted.**，清單也會更新。
+
+### 修改紀錄
+
+目前不能在畫面上修改紀錄。替代做法是：
 
 1. 按 **Export CSV** 匯出全部紀錄。
-2. 開啟匯出檔，刪除或修改那幾列，再以 UTF-8 編碼**另存新檔**。請保留原本的匯出檔，改錯或匯入失敗時才能復原。
+2. 開啟匯出檔，修改那幾列，再以 UTF-8 編碼**另存新檔**。請保留原本的匯出檔，改錯或匯入失敗時才能復原。
 3. 按 **Delete all** 刪除全部紀錄。
 4. 按 **Import CSV** 匯入另存的新檔案。
 
-原本的匯出檔仍含有被刪除的紀錄。確認匯入結果正確後，如果不想留下那些紀錄，請把原本的匯出檔也刪掉。
+原本的匯出檔仍含有修改前的紀錄。確認匯入結果正確後，如果不想留下那些紀錄，請把原本的匯出檔也刪掉。
 
 ## 切換深色模式
 
@@ -176,7 +183,7 @@ Row 6: Weight is required.
 
 - 紀錄以明文儲存，沒有加密，使用同一個瀏覽器的人都看得到。使用共用電腦時，離開前請按 **Delete all**。
 - 清除瀏覽器的網站資料時，紀錄也會一併刪除。請定期匯出 CSV 備份。
-- **Delete all** 只刪除瀏覽器裡的紀錄，已下載的 CSV 檔要自行刪除。
+- **Delete** 和 **Delete all** 只刪除瀏覽器裡的紀錄，已下載的 CSV 檔要自行刪除。
 - 把網頁放上網站時，同一個網域的其他網頁也能讀取這些紀錄。例如同一個 GitHub 帳號的 GitHub Pages 專案網站都共用同一個網域。部署前請先確認同網域的其他網頁都可以信任，否則請改用獨立的網域。
 
 出現以下訊息時：
@@ -185,4 +192,5 @@ Row 6: Weight is required.
 | --- | --- |
 | **This browser does not allow this page to save measurements.** | 瀏覽器封鎖了儲存功能，請檢查瀏覽器的隱私設定。計算功能不受影響。 |
 | **Nothing was saved: the browser's storage is full or turned off.** | 儲存空間已滿或被關閉，這次的紀錄沒有存入。 |
+| **Nothing was deleted: the browser's storage could not be changed.** | 瀏覽器不允許變更儲存的資料，那筆紀錄仍然保留。請檢查瀏覽器的隱私設定後再試一次。 |
 | **Your saved measurements could not be read, so they were left as they are. Delete all removes them and starts over.** | 既有的紀錄已損壞，網頁不會覆寫它們。按 **Delete all** 會刪除並重新開始。 |

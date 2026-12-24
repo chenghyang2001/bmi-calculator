@@ -138,6 +138,7 @@ describe('looksSwapped', () => {
   const cases = [
     ['65', '170', true, 'BMI 402.4, swapped 22.5'],
     ['45', '170', true, 'height out of range, swapped 15.6'],
+    ['310', '240', true, 'height out of range, BMI 25'],
     ['６５，５', ' 172,5 ', true, 'full-width digits and decimal commas'],
     ['170', '65', false, 'an ordinary measurement'],
     ['150', '180', false, 'BMI 80 is high but possible'],

@@ -40,6 +40,8 @@ export function loadPage({
 } = {}) {
   const { ids, scripts } = readPage();
   const elements = new Map(ids.map((id) => [id, fakeElement()]));
+  let focusedId = null;
+  for (const [id, element] of elements) element.focus = () => { focusedId = id; };
   const documentElement = fakeElement();
   const colorScheme = Object.assign(fakeElement(), { matches: systemDark });
   const windowEvents = fakeElement();
@@ -50,9 +52,11 @@ export function loadPage({
     document: {
       documentElement,
       getElementById: (id) => elements.get(id) ?? null,
-      createElement() {
-        const element = fakeElement();
-        element.click = () => downloads.push({ name: element.download, blob: blobs.get(element.href) });
+      createElement(tag) {
+        const element = Object.assign(fakeElement(), { tagName: tag.toUpperCase() });
+        if (tag === 'a') {
+          element.click = () => downloads.push({ name: element.download, blob: blobs.get(element.href) });
+        }
         return element;
       },
     },
@@ -91,6 +95,7 @@ export function loadPage({
     documentElement,
     storage,
     downloads, // the { name, blob } of every file the page saved
+    focusedId: () => focusedId, // the id last given focus() by a script, or null
     // Another tab changed localStorage; key is null when it was emptied.
     storageChanged: (key) => windowEvents.dispatch('storage', { key }),
     setSystemDark(matches) {
@@ -116,10 +121,24 @@ function fakeElement() {
   return {
     value: '',
     textContent: '',
+    className: '',
     hidden: false,
     children: [],
-    append(...nodes) { this.children.push(...nodes); },
-    replaceChildren(...nodes) { this.children = nodes; },
+    parentElement: null, // only known for elements that a script has added
+    append(...nodes) {
+      for (const node of nodes) node.parentElement = this;
+      this.children.push(...nodes);
+    },
+    replaceChildren(...nodes) {
+      for (const node of this.children) node.parentElement = null;
+      this.children = [];
+      this.append(...nodes);
+    },
+    closest(selector) {
+      if (!/^\.[\w-]+$/.test(selector)) throw new Error(`unsupported selector: ${selector}`);
+      if (this.className.split(' ').includes(selector.slice(1))) return this;
+      return this.parentElement?.closest(selector) ?? null;
+    },
     focus() {},
     click() { this.dispatch('click'); },
     setAttribute: (name, value) => attributes.set(name, String(value)),
@@ -127,11 +146,17 @@ function fakeElement() {
     dataset: {},
     addEventListener: (type, listener) => listeners.push([type, listener]),
     dispatch(type, properties = {}) {
-      const event = { ...properties, type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
-      for (const [listenedType, listener] of listeners) {
-        if (listenedType === type) listener(event);
-      }
+      const event = { target: this, ...properties, type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+      // Bubbles. The path is fixed first: a listener may remove the target.
+      const path = [];
+      for (let element = this; element !== null; element = element.parentElement) path.push(element);
+      for (const element of path) element.notify(event);
       return event;
+    },
+    notify(event) {
+      for (const [type, listener] of listeners) {
+        if (type === event.type) listener(event);
+      }
     },
   };
 }

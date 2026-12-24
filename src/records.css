@@ -64,9 +64,39 @@
 
 .record-size,
 .record-note {
-  flex-basis: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Wide enough to start a new line below the BMI and date, while leaving room
+   for Delete, which moves to its own line when the text is enlarged. */
+.record-size {
+  flex: 1 1 60%;
+}
+
+.record-note {
+  flex-basis: 100%;
+}
+
+.record-delete {
+  flex: none;
+  align-self: flex-start;
+  width: auto;
+  margin: 0.125rem 0;
+  padding: 0.25rem 0.625rem;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--error);
+  font-size: 0.875rem;
+}
+
+.record-delete:hover {
+  background: var(--hover);
+}
+
+/* Inside the button, because the scrolling list would cut it off. */
+.record-delete:focus-visible {
+  outline-offset: -3px;
 }
 
 .record-actions {

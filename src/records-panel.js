@@ -1,6 +1,6 @@
 // The "Saved measurements" part of the page: connects the #records markup to
-// Records and localStorage. Notes and imported files are untrusted, so text only
-// ever reaches the page through textContent.
+// Records and localStorage. Notes and imported files are untrusted, so notes only
+// ever reach the page through textContent, and no text is turned into HTML.
 const RecordsPanel = (() => {
   // Pages on the same host share localStorage, hence the prefix.
   const STORAGE_KEY = "bmi-calculator.records";
@@ -12,6 +12,7 @@ const RecordsPanel = (() => {
     + "Delete all removes them and starts over.";
   const UNAVAILABLE = "This browser does not allow this page to save measurements.";
   const NOT_SAVED = "Nothing was saved: the browser's storage is full or turned off.";
+  const NOT_DELETED = "Nothing was deleted: the browser's storage could not be changed.";
 
   const element = (id) => document.getElementById(id);
   const count = (number, noun) => `${number.toLocaleString("en")} ${noun}${number === 1 ? "" : "s"}`;
@@ -19,6 +20,14 @@ const RecordsPanel = (() => {
   let records = [];
   let search = Records.createSearch(records);
   let offered = null;
+  // The list item of each record that is listed right now, in order. The next
+  // render() reuses them, because most typed characters change few or none.
+  // Keyed by the record object: load() makes new ones, so an item can never be
+  // reused for other data.
+  let listedItems = new Map();
+  // Which record each Delete button belongs to. Weak, so that the buttons of
+  // items that are no longer listed can be freed.
+  const recordOfButton = new WeakMap();
 
   // The only place that may change `records`, so that the search never lags behind.
   function show(newRecords) {
@@ -56,6 +65,25 @@ const RecordsPanel = (() => {
     return { ok: true, ...counts };
   }
 
+  // Reads storage again first, for the same reason as store(). Returns
+  // { ok: true, removedCount } or { ok: false, error }.
+  function remove(record) {
+    const loaded = load();
+    if (!loaded.ok) return loaded;
+    const { records: remaining, removedCount } = Records.removeRecord(loaded.records, record);
+    if (removedCount > 0) {
+      try {
+        // No key at all, as after Delete all, rather than an empty list.
+        if (remaining.length === 0) localStorage.removeItem(STORAGE_KEY);
+        else localStorage.setItem(STORAGE_KEY, Records.serialize(remaining));
+      } catch {
+        return { ok: false, error: NOT_DELETED };
+      }
+    }
+    show(remaining);
+    return { ok: true, removedCount };
+  }
+
   // --- Display ---
 
   function textElement(tag, className, text) {
@@ -65,23 +93,53 @@ const RecordsPanel = (() => {
     return node;
   }
 
-  function recordItem(record) {
+  // Returns the texts shown for a record, such as "22.5 Normal" and "170 cm, 65 kg".
+  function describe(record) {
     const { bmiText, category } = Records.describeRecord(record);
     const round = (value) => Number(value.toFixed(2));
+    return {
+      result: `${bmiText} ${category}`,
+      size: `${round(record.heightCm)} cm, ${round(record.weightKg)} kg`,
+    };
+  }
+
+  // The clicks are handled by deleteOne(), once for the whole list: the search
+  // makes up to 100 of these for each typed character.
+  function deleteButton(record, { result, size }) {
+    const button = textElement("button", "record-delete", "Delete");
+    button.type = "button";
+    // Says which measurement it deletes. The note is untrusted, so it stays out.
+    button.setAttribute("aria-label", `Delete measurement ${record.date}, ${result}, ${size}`);
+    recordOfButton.set(button, record);
+    return button;
+  }
+
+  function recordItem(record) {
+    const texts = describe(record);
     const item = document.createElement("li");
     item.append(
-      textElement("span", "record-bmi", `${bmiText} ${category}`),
+      textElement("span", "record-bmi", texts.result),
       textElement("span", "record-date", record.date),
-      textElement("span", "record-size", `${round(record.heightCm)} cm, ${round(record.weightKg)} kg`),
+      textElement("span", "record-size", texts.size),
+      deleteButton(record, texts),
     );
     if (record.note !== "") item.append(textElement("span", "record-note", record.note));
     return item;
   }
 
+  function list(shown) {
+    const before = [...listedItems.values()];
+    listedItems = new Map(shown.map((record) => [record, listedItems.get(record) ?? recordItem(record)]));
+    const items = [...listedItems.values()];
+    // Even putting the same items back makes the browser lay out all of them again.
+    const isSame = items.length === before.length && items.every((item, index) => item === before[index]);
+    if (!isSame) element("records-list").replaceChildren(...items);
+  }
+
   function render() {
     const matches = search(element("records-search").value);
     const shown = matches.slice(0, MAX_SHOWN);
-    element("records-list").replaceChildren(...shown.map(recordItem));
+    list(shown);
 
     let summary = "No saved measurements yet.";
     if (records.length > 0) {
@@ -202,6 +260,21 @@ const RecordsPanel = (() => {
     report({ message: `Exported ${count(records.length, "measurement")}.` });
   }
 
+  function deleteOne({ target }) {
+    const button = target.closest(".record-delete");
+    if (button === null) return; // Somewhere else in the list.
+    const record = recordOfButton.get(button);
+    // The date alone is not enough: two measurements can be from the same minute.
+    const { result, size } = describe(record);
+    if (!window.confirm(`Delete the measurement from ${record.date} (${result}, ${size})? This cannot be undone.`)) return;
+
+    const removed = remove(record);
+    if (!removed.ok) return report(removed);
+    report({ message: removed.removedCount > 0 ? "Measurement deleted." : "This measurement was already deleted." });
+    // The focused button is gone; keep keyboard users in place.
+    element("records-heading").focus();
+  }
+
   function deleteAll() {
     if (!window.confirm("Delete all saved measurements from this browser? This cannot be undone.")) return;
     try {
@@ -223,6 +296,7 @@ const RecordsPanel = (() => {
     withdraw();
   });
   element("records-search").addEventListener("input", render);
+  element("records-list").addEventListener("click", deleteOne);
   element("records-import").addEventListener("click", () => element("records-file").click());
   element("records-file").addEventListener("change", importFile);
   element("records-export").addEventListener("click", exportFile);
