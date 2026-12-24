@@ -5,7 +5,7 @@
 // A record is { date, heightCm, weightKg, note }, always metric. The BMI and the
 // category are never stored: they are worked out from the record when needed.
 const Records = (() => {
-  const { calculateBmi, evaluateInputs, getCategory, normalizeNumberText } = typeof module === "object" ? require("./bmi.js") : Bmi;
+  const { CATEGORIES, calculateBmi, evaluateInputs, getCategory, normalizeNumberText } = typeof module === "object" ? require("./bmi.js") : Bmi;
 
   const MAX_NOTE_LENGTH = 200;
   // Without a limit, a small file of only line breaks uses gigabytes of memory.
@@ -98,14 +98,20 @@ const Records = (() => {
 
   // Case-insensitive text search in the date, the category and the note. An
   // empty query matches everything. Keeps the order.
+  //
+  // Runs over every record for each typed character, so it compares the query
+  // with the four category names once, and works out a record's category only
+  // when that can decide the match. Records are already validated, so it does
+  // not need the much slower evaluateInputs().
   function searchRecords(records, query) {
     const needle = query.trim().toLowerCase();
     if (needle === "") return records;
+    const categories = CATEGORIES.filter((category) => category.toLowerCase().includes(needle));
     return records.filter((record) =>
       record.date.includes(needle)
       || record.note.toLowerCase().includes(needle)
-      // Records are already validated, so skip the slow evaluateInputs().
-      || getCategory(calculateBmi(record.heightCm, record.weightKg)).toLowerCase().includes(needle));
+      || (categories.length > 0
+        && categories.includes(getCategory(calculateBmi(record.heightCm, record.weightKg)))));
   }
 
   // --- CSV ---

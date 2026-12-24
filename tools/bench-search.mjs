@@ -126,9 +126,10 @@ if (slowdown !== 1) {
 const [first] = (await page.evaluate(measureInPage, { keystrokes: ['a'], passes: 1 })).update;
 const samples = await page.evaluate(measureInPage, { keystrokes: KEYSTROKES, passes: PASSES });
 
-await page.evaluate(observeKeys);
-await page.fill('#records-search', '');
+await page.fill('#records-search', ''); // Presses Delete, so do this before observing.
 await page.focus('#records-search');
+await page.waitForTimeout(200);
+await page.evaluate(observeKeys);
 let pressed = 0;
 for (const text of TYPED.filter((typed) => /^[\x20-\x7E]+$/.test(typed))) {
   for (const key of [...text, ...Array.from(text, () => 'Backspace')]) {
@@ -137,7 +138,9 @@ for (const text of TYPED.filter((typed) => /^[\x20-\x7E]+$/.test(typed))) {
     pressed += 1;
   }
 }
-const slowKeys = await page.evaluate(() => window.keyDurations);
+const reported = await page.evaluate(() => window.keyDurations);
+if (reported.length > pressed) throw new Error('The browser reported more key presses than were made.');
+const keyDurations = [...reported, ...Array(pressed - reported.length).fill(0)]; // 0: under 16 ms
 const summary = await page.textContent('#records-count');
 const chromiumVersion = browser.version();
 await browser.close();
@@ -172,8 +175,9 @@ const medians = KEYSTROKES.map((query) =>
 const [slowest, slowestMs] = medians.reduce((a, b) => (b[1] > a[1] ? b : a));
 console.log(`\nslowest query (median, with update)   ${JSON.stringify(slowest)} ${slowestMs.toFixed(1)} ms`);
 console.log(`first character after loading         ${first.toFixed(1)} ms`);
-console.log(`real key press to painted frame       ${pressed - slowKeys.length} of ${pressed} under 16 ms`
-  + `, slowest ${slowKeys.length === 0 ? 'under 16' : Math.max(...slowKeys)} ms (8 ms steps)`);
+const keyTime = (fraction) => percentile(keyDurations, fraction) || 'under 16';
+console.log(`real key press to painted frame       p50 ${keyTime(0.5)}, p95 ${keyTime(0.95)}, max ${keyTime(1)} ms`
+  + ` (${pressed} keys, 8 ms steps, includes waiting for the screen)`);
 
 const p95 = percentile(samples.update, 0.95);
 console.log(`\nTarget: p95 of search + screen update under ${TARGET_MS} ms: ${p95 < TARGET_MS ? 'met' : 'NOT met'}`);
@@ -187,7 +191,6 @@ if (options.json !== undefined) {
     firstMs: round([first])[0],
     searchMs: round(samples.search),
     updateMs: round(samples.update),
-    keyPresses: pressed,
-    keyPressesOver16Ms: slowKeys,
+    keyToPaintMs: keyDurations,
   })}\n`);
 }

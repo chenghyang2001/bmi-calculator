@@ -93,6 +93,13 @@ describe('searchRecords', () => {
     });
   }
 
+  // Guards the speed without a stopwatch, which would fail at random in CI.
+  test('works out no BMI for a query that is in no category name', () => {
+    const untouchable = { date: '2026-12-24', note: 'lunch', get heightCm() { throw new Error('height was read'); } };
+    assert.deepEqual(searchRecords([untouchable], 'dinner'), []);
+    assert.throws(() => searchRecords([untouchable], 'obese'), /height was read/);
+  });
+
   // The expected matches are worked out here, in whole numbers, without src/.
   test('finds exactly the records whose date, category or note contains the query', () => {
     const { int, pick, string } = createRandom(20261224);
