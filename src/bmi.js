@@ -98,6 +98,7 @@ const Bmi = (() => {
   }
 
   return Object.freeze({
+    normalizeNumberText,
     calculateBmi,
     formatBmi,
     getCategory,

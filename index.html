@@ -142,6 +142,7 @@
       display: none !important;
     }
   </style>
+  <link rel="stylesheet" href="src/records.css">
 </head>
 <body>
   <main>
@@ -192,9 +193,40 @@
         <p id="bmi-category"></p>
       </div>
     </div>
+
+    <form id="record-form" novalidate hidden>
+      <label for="record-note">Note (optional)</label>
+      <input id="record-note" type="text" autocomplete="off">
+      <button id="record-save" type="submit">Save measurement</button>
+    </form>
+
+    <section id="records" aria-labelledby="records-heading">
+      <h2 id="records-heading" tabindex="-1">Saved measurements</h2>
+      <p class="hint">Kept only in this browser on this device, where anyone who uses it can see them. Reset does not delete them.</p>
+
+      <p id="records-message" role="status"></p>
+      <p id="records-error" role="alert" hidden></p>
+      <ul id="records-row-errors" aria-label="Rows that could not be imported" tabindex="0" hidden></ul>
+
+      <div id="records-find" hidden>
+        <label for="records-search">Search by date, category or note</label>
+        <input id="records-search" type="search" autocomplete="off">
+      </div>
+      <p id="records-count" role="status"></p>
+      <ul id="records-list" aria-labelledby="records-heading" tabindex="0"></ul>
+
+      <div class="record-actions">
+        <button id="records-import" type="button">Import CSV</button>
+        <button id="records-export" type="button" hidden>Export CSV</button>
+        <button id="records-delete" type="button" hidden>Delete all</button>
+      </div>
+      <input id="records-file" type="file" accept=".csv,text/csv" aria-label="CSV file to import" hidden>
+    </section>
   </main>
 
   <script src="src/bmi.js"></script>
+  <script src="src/records.js"></script>
+  <script src="src/records-panel.js"></script>
   <script src="src/units.js"></script>
   <script src="src/unit-switch.js"></script>
   <script>
@@ -210,6 +242,7 @@
         errorEl.textContent = outcome.error;
         errorEl.hidden = false;
         resultEl.hidden = true;
+        RecordsPanel.withdraw();
         return;
       }
 
@@ -217,6 +250,7 @@
       document.getElementById("bmi-category").textContent = outcome.category;
       errorEl.hidden = true;
       resultEl.hidden = false;
+      RecordsPanel.offer(input.heightRaw, input.weightRaw);
     });
 
     // A result belongs to the values it was calculated from, so editing either
@@ -224,6 +258,7 @@
     for (const id of ["height", "weight", "height-ft", "height-in", "weight-lb"]) {
       document.getElementById(id).addEventListener("input", () => {
         document.getElementById("result").hidden = true;
+        RecordsPanel.withdraw();
       });
     }
 
