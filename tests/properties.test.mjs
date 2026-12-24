@@ -159,6 +159,22 @@ describe('properties of valid input', () => {
   });
 });
 
+describe('properties of keyboard variants', () => {
+  const toFullWidth = (text) => text.replace(/[!-~]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0xFEE0));
+
+  property('a decimal comma and full-width characters do not change the result', ['comma', 'full-width', 'both'], (random, log) => {
+    const plain = [heightText(validUnits(random, HEIGHT)), weightText(validUnits(random, WEIGHT))];
+    const kind = random.pick(['comma', 'full-width', 'both']);
+    const typed = plain.map((text) => {
+      const separated = kind === 'full-width' ? text : text.replace('.', ',');
+      return kind === 'comma' ? separated : toFullWidth(separated);
+    });
+    log(...plain, ...typed);
+    assert.deepEqual(evaluateInputs(...typed), evaluateValid(...plain));
+    return kind;
+  });
+});
+
 describe('properties of invalid input', () => {
   // One or both fields are invalid; the other one is valid.
   const invalidLabels = [HEIGHT, WEIGHT].flatMap(({ label }) => Object.keys(INVALID_KINDS).map((kind) => `${label} ${kind}`));

@@ -180,6 +180,14 @@
       resultEl.hidden = false;
     });
 
+    // A result belongs to the values it was calculated from, so editing either
+    // one hides it. An error stays: it says what still has to be fixed.
+    for (const id of ["height", "weight"]) {
+      document.getElementById(id).addEventListener("input", () => {
+        document.getElementById("result").hidden = true;
+      });
+    }
+
     // The browser empties the inputs itself; this clears what we rendered.
     document.getElementById("bmi-form").addEventListener("reset", () => {
       for (const id of ["error", "bmi-value", "bmi-category"]) {
