@@ -10,6 +10,14 @@ const Bmi = (() => {
     return weightKg / (heightM * heightM);
   }
 
+  // The BMI as shown to the user: one decimal, rounded half up. Use this for
+  // every BMI on screen. toFixed() alone is not enough: 200 cm and 89.8 kg is
+  // exactly 22.45, but the nearest floating-point number is just below that, so
+  // it needs the same tiny tolerance as getCategory().
+  function formatBmi(bmi) {
+    return (bmi + 1e-9).toFixed(1);
+  }
+
   // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
   // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
   // exactly 25, but computes as 24.999999999999996.
@@ -86,11 +94,12 @@ const Bmi = (() => {
     if (error !== null) return { ok: false, error };
 
     const bmi = calculateBmi(parseNumber(heightRaw), parseNumber(weightRaw));
-    return { ok: true, bmi, bmiText: bmi.toFixed(1), category: getCategory(bmi) };
+    return { ok: true, bmi, bmiText: formatBmi(bmi), category: getCategory(bmi) };
   }
 
   return Object.freeze({
     calculateBmi,
+    formatBmi,
     getCategory,
     parseNumber,
     validateNumber,
