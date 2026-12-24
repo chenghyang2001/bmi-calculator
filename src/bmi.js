@@ -25,6 +25,13 @@ const Bmi = (() => {
   const HEIGHT_LIMITS = Object.freeze({ min: 50, max: 300, unit: "cm" });
   const WEIGHT_LIMITS = Object.freeze({ min: 10, max: 650, unit: "kg" });
 
+  // Trims the raw text and turns full-width digits and the full-width dot
+  // (０-９ and ．, as typed by Chinese and Japanese input methods) into ASCII.
+  function normalizeNumber(raw) {
+    return String(raw).trim().replace(/[０-９．]/g, (char) =>
+      String.fromCharCode(char.charCodeAt(0) - 0xfee0));
+  }
+
   // Returns an error message, or null when both raw strings are valid.
   function validateInputs(heightRaw, weightRaw) {
     const errors = [
@@ -36,7 +43,7 @@ const Bmi = (() => {
   }
 
   function validateField(label, raw, { min, max, unit }) {
-    const text = String(raw).trim();
+    const text = normalizeNumber(raw);
     if (text === "") return `${label} is required.`;
 
     // Plain decimals only: Number() alone would also accept "0x10" and "1e3".
@@ -60,7 +67,7 @@ const Bmi = (() => {
     const error = validateInputs(heightRaw, weightRaw);
     if (error !== null) return { ok: false, error };
 
-    const bmi = calculateBmi(Number(heightRaw), Number(weightRaw));
+    const bmi = calculateBmi(Number(normalizeNumber(heightRaw)), Number(normalizeNumber(weightRaw)));
     return { ok: true, bmi, bmiText: bmi.toFixed(1), category: getCategory(bmi) };
   }
 

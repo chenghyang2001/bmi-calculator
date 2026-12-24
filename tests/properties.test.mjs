@@ -157,6 +157,17 @@ describe('properties of valid input', () => {
     assert.deepEqual(evaluateInputs(...decorated), evaluateValid(...plain));
     return 'valid';
   });
+
+  property('full-width digits and dots do not change the result', ['all full-width', 'mixed'], (random, log) => {
+    const plain = [heightText(validUnits(random, HEIGHT)), weightText(validUnits(random, WEIGHT))];
+    const label = random.pick(['all full-width', 'mixed']);
+    const typed = plain.map((text) => [...text].map((char) => (
+      label === 'mixed' && random.int(0, 1) === 0 ? char : '０１２３４５６７８９．'['0123456789.'.indexOf(char)]
+    )).join(''));
+    log(...plain, ...typed);
+    assert.deepEqual(evaluateInputs(...typed), evaluateValid(...plain));
+    return label;
+  });
 });
 
 describe('properties of invalid input', () => {

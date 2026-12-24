@@ -50,6 +50,8 @@ describe('validateInputs', () => {
     ['300', '650'], // both upper limits
     [' 170.5 ', '65.'],
     ['+170', '65'],
+    ['１７０．５', '６5'], // full-width, also mixed with ASCII
+    ['５０', '６５０'], // limits in full-width digits
   ];
   for (const [height, weight] of valid) {
     test(`accepts ${JSON.stringify([height, weight])}`, () => {
@@ -65,6 +67,11 @@ describe('validateInputs', () => {
     ['0x10', '65', 'Height must be a number.'],
     ['1e2', '65', 'Height must be a number.'],
     ['Infinity', '65', 'Height must be a number.'],
+    ['１ｅ２', '65', 'Height must be a number.'],
+    ['１．７．０', '65', 'Height must be a number.'],
+    ['１７０。５', '65', 'Height must be a number.'], // ideographic full stop
+    ['170', '０', 'Weight must be greater than 0.'],
+    ['３００．１', '65', 'Height must be between 50 and 300 cm.'],
     ['-170', '65', 'Height cannot be negative.'],
     ['170', '0', 'Weight must be greater than 0.'],
     ['49.9', '65', 'Height must be between 50 and 300 cm.'],
