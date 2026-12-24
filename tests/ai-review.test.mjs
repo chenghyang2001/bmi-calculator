@@ -188,8 +188,15 @@ test('a pull request cannot hide a change from the reviewer', (t) => {
   assert.match(attributes.diff, /a\.png/);
 
   // File names are printed in the log, where these would act as commands.
-  commit({ '::error::x': 'a\n', '##[error]y.bin': '\0' });
+  // Windows can't store such names on disk or in the index, so build the commit directly.
+  const gitWithInput = (input, ...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', input }).trim();
+  const entries = [['::error::x', 'a\n'], ['##[error]y.bin', '\0']]
+    .map(([name, content]) => `100644 blob ${gitWithInput(content, 'hash-object', '-w', '--stdin')}\t${name}\n`);
+  const tree = gitWithInput(git('ls-tree', 'HEAD') + entries.join(''), 'mktree');
+  const parent = git('rev-parse', 'HEAD').trim();
+  git('update-ref', 'HEAD', git('commit-tree', tree, '-p', parent, '-m', 'x').trim());
   const names = run();
+  git('update-ref', 'HEAD', parent);
   assert.match(names.stdout, /error: :x/);
   assert.match(names.stderr, /error\]y\.bin/);
   assert.doesNotMatch(names.stdout + names.stderr, /::|##\[/);
@@ -197,7 +204,7 @@ test('a pull request cannot hide a change from the reviewer', (t) => {
   // The output folder is a link that the pull request brought along.
   rmSync(join(repo, '.ai-review'), { recursive: true });
   const outside = temporaryFolder(t);
-  symlinkSync(outside, join(repo, '.ai-review'));
+  symlinkSync(outside, join(repo, '.ai-review'), 'junction'); // The type only matters on Windows, where other links need admin rights.
   commit({ 'a.js': 'let hidden; // \0\n' });
   const binary = run();
   assert.equal(binary.status, 1);

@@ -1,0 +1,2 @@
+# 讓 Windows 取出的檔案也是 LF：檢查會逐字比對檔案內容，CRLF 會讓它們失敗。
+* text=auto eol=lf
