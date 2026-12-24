@@ -25,16 +25,36 @@ export function readPage() {
 // a script that looks up a missing element fails as it would in a browser.
 //
 // saved:          what localStorage holds before the page loads
+// storage:        the localStorage itself; give two pages the same one to act
+//                 out a reload or a second tab
 // systemDark:     whether the operating system uses a dark theme
 // storageBlocked: makes localStorage throw, as some browser settings do
-export function loadPage({ saved = {}, systemDark = false, storageBlocked = false } = {}) {
+// confirm:        answers the browser's confirm dialog
+export function loadPage({
+  saved = {},
+  storage = fakeStorage(saved),
+  systemDark = false,
+  storageBlocked = false,
+  confirm = () => true,
+} = {}) {
   const { ids, scripts } = readPage();
   const elements = new Map(ids.map((id) => [id, fakeElement()]));
   const documentElement = fakeElement();
   const colorScheme = Object.assign(fakeElement(), { matches: systemDark });
-  const storage = fakeStorage(saved);
+  const windowEvents = fakeElement();
+  const blobs = new Map();
+  const downloads = [];
+
   const context = vm.createContext({
-    document: { documentElement, getElementById: (id) => elements.get(id) ?? null },
+    document: {
+      documentElement,
+      getElementById: (id) => elements.get(id) ?? null,
+      createElement() {
+        const element = fakeElement();
+        element.click = () => downloads.push({ name: element.download, blob: blobs.get(element.href) });
+        return element;
+      },
+    },
     matchMedia(query) {
       if (query !== '(prefers-color-scheme: dark)') throw new Error(`unsupported media query: ${query}`);
       return colorScheme;
@@ -43,6 +63,19 @@ export function loadPage({ saved = {}, systemDark = false, storageBlocked = fals
       if (storageBlocked) throw new Error('localStorage is blocked');
       return storage;
     },
+    URL: {
+      createObjectURL(blob) {
+        const url = `blob:${blobs.size}`;
+        blobs.set(url, blob);
+        return url;
+      },
+      revokeObjectURL: () => {},
+    },
+    Blob,
+    TextDecoder,
+    addEventListener: windowEvents.addEventListener,
+    confirm,
+    setTimeout: () => {},
     console,
   });
   context.window = context;
@@ -56,6 +89,9 @@ export function loadPage({ saved = {}, systemDark = false, storageBlocked = fals
     element: (id) => elements.get(id),
     documentElement,
     storage,
+    downloads, // the { name, blob } of every file the page saved
+    // Another tab changed localStorage; key is null when it was emptied.
+    storageChanged: (key) => windowEvents.dispatch('storage', { key }),
     setSystemDark(matches) {
       colorScheme.matches = matches;
       colorScheme.dispatch('change');
@@ -63,7 +99,7 @@ export function loadPage({ saved = {}, systemDark = false, storageBlocked = fals
   };
 }
 
-function fakeStorage(saved) {
+export function fakeStorage(saved = {}) {
   const items = new Map(Object.entries(saved));
   return {
     getItem: (key) => items.get(key) ?? null,
@@ -80,12 +116,17 @@ function fakeElement() {
     value: '',
     textContent: '',
     hidden: false,
+    children: [],
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    focus() {},
+    click() { this.dispatch('click'); },
     setAttribute: (name, value) => attributes.set(name, String(value)),
     getAttribute: (name) => attributes.get(name) ?? null,
     dataset: {},
     addEventListener: (type, listener) => listeners.push([type, listener]),
-    dispatch(type) {
-      const event = { type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    dispatch(type, properties = {}) {
+      const event = { ...properties, type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
       for (const [listenedType, listener] of listeners) {
         if (listenedType === type) listener(event);
       }
