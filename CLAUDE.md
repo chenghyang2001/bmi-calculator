@@ -45,6 +45,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 | `tools/run-checks.mjs` | 統一檢查指令 |
 | `tools/layout/` | 版面檢查：`check.mjs` 是操作流程與螢幕尺寸，`measure.mjs` 是在頁面內執行的版面判斷，套件版本固定在 `package-lock.json` |
 | `tools/health-check.mjs`、`tools/health-baseline.json` | 每日健康檢查與它的基準；測試或版面步驟變多時調高基準，不可為了通過而調低 |
+| `tools/bench-search.mjs`、`docs/search-performance.md` | 5 萬筆紀錄逐字搜尋的量測指令（需要 Playwright，不在統一檢查內）與結果 |
 | `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml`。版面檢查另有 `layout.yml` |
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
 | `docs/ai-review.md` | AI 審查的看法、secret 設定步驟、安全設計與限制；改 workflow 前先讀 |
@@ -83,6 +84,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 - 測量紀錄一律以公制儲存與匯出，只存日期、身高、體重、備註；BMI 與分類每次重算，匯入時忽略 CSV 裡的這兩欄。
 - CSV 匯入：好的列照收，壞的列逐列報錯，已存在的相同紀錄略過，所以修正後的檔案可以整份再匯入。
 - CSV 匯出會在可能被試算表當成公式的備註前加 `'`（包括分號或逗號後、中間夾引號或隱形字元的寫法），匯入時還原。單次匯入最多 100,000 列。備註與匯入內容不受信任，只能用 `textContent` 顯示。
+- 搜尋用 `Records.createSearch(records)` 產生，紀錄變動時要重新產生；`records-panel.js` 只能透過 `show()` 更換紀錄，否則搜尋會用到舊資料。改到搜尋或清單畫面時，重跑 `node tools/bench-search.mjs`，搜尋＋畫面更新的 p95 要低於 16 ms。
 - 讀不懂的既有紀錄不可覆寫，只有使用者按 Delete all 才刪除。
 
 ## 規則

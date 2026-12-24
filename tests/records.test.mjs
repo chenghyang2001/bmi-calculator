@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import Records from '../src/records.js';
 import { createRandom } from './helpers/random.mjs';
 
-const { createRecord, addRecords, searchRecords, toCsv, fromCsv, serialize, deserialize } = Records;
+const { createRecord, addRecords, createSearch, toCsv, fromCsv, serialize, deserialize } = Records;
 
 const record = (date, heightCm, weightKg, note = '') => ({ date, heightCm, weightKg, note });
 const HEADER = 'date,height_cm,weight_kg,bmi,category,note';
@@ -68,7 +68,8 @@ describe('addRecords', () => {
   });
 });
 
-describe('searchRecords', () => {
+describe('createSearch', () => {
+  const searchRecords = (records, query) => createSearch(records)(query);
   const records = [
     record('2026-12-24 09:35', 170, 65, 'After Lunch (100%)'), // Normal
     record('2026-11-02 07:00', 160, 90, '早餐前'), // Obese
@@ -92,6 +93,44 @@ describe('searchRecords', () => {
       assert.deepEqual(searchRecords(records, query), expected.map((index) => records[index]));
     });
   }
+
+  // Guards the speed without a stopwatch, which would fail at random in CI.
+  test('works out no BMI for a query that is in no category name', () => {
+    const untouchable = { date: '2026-12-24', note: 'lunch', get heightCm() { throw new Error('height was read'); } };
+    assert.deepEqual(searchRecords([untouchable], 'dinner'), []);
+    assert.throws(() => searchRecords([untouchable], 'obese'), /height was read/);
+  });
+
+  // The expected matches are worked out here, in whole numbers, without src/.
+  test('finds exactly the records whose date, category or note contains the query', () => {
+    const { int, pick, string } = createRandom(20261224);
+    const categoryOf = (heightMm, weightHg) => {
+      const reaches = (tenfoldCutOff) => weightHg * 1_000_000 >= tenfoldCutOff * heightMm ** 2;
+      if (reaches(300)) return 'obese';
+      if (reaches(250)) return 'overweight';
+      return reaches(185) ? 'normal' : 'underweight';
+    };
+    for (let round = 1; round <= 1000; round += 1) {
+      const samples = Array.from({ length: 20 }, () => {
+        const [heightMm, weightHg] = [int(1400, 2000), int(400, 1300)];
+        const date = `202${int(0, 6)}-1${int(0, 2)}-2${int(0, 8)}`;
+        const note = string([...'aBeNoRwİ早É2-', ' over', 'Weight'], 8).trim();
+        return {
+          saved: record(date, heightMm / 10, weightHg / 10, note),
+          texts: [date, note.toLowerCase(), categoryOf(heightMm, weightHg)],
+        };
+      });
+      const source = pick(pick(samples).texts);
+      const start = int(0, source.length);
+      const query = pick([source.slice(start, start + int(1, 6)), string([...'ovErnm早2- '], 3)]);
+      const needle = query.trim().toLowerCase();
+      assert.deepEqual(
+        searchRecords(samples.map(({ saved }) => saved), query),
+        samples.filter(({ texts }) => texts.some((text) => text.includes(needle))).map(({ saved }) => saved),
+        `round ${round}, query ${JSON.stringify(query)}`,
+      );
+    }
+  });
 });
 
 describe('toCsv', () => {

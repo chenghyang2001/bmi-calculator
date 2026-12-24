@@ -18,6 +18,9 @@ const Bmi = (() => {
     return (bmi + 1e-9).toFixed(1);
   }
 
+  // Every value getCategory() can return.
+  const CATEGORIES = Object.freeze(["Underweight", "Normal", "Overweight", "Obese"]);
+
   // WHO adult cut-offs. Expects the unrounded BMI, so 24.96 is still Normal.
   // The tiny tolerance absorbs floating-point error: 160 cm and 64 kg is
   // exactly 25, but computes as 24.999999999999996.
@@ -107,6 +110,7 @@ const Bmi = (() => {
     validateField,
     validateInputs,
     evaluateInputs,
+    CATEGORIES,
     HEIGHT_LIMITS,
     WEIGHT_LIMITS,
   });
