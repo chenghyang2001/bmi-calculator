@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   HEALTHY, NOT_RUN, WORSE, areSamples, judgeBaseline, judgeChecks, judgeLayout, percentile, slowerInEveryRound, summarize, toPublicText,
@@ -38,8 +38,8 @@ test('samples that measured nothing are rejected', () => {
 
 test('the report names no local folder, account, address or token', () => {
   const repo = fileURLToPath(new URL('..', import.meta.url));
-  assert.equal(toPublicText(`at ${repo}src/bmi.js:1`), 'at <repo>/src/bmi.js:1');
-  assert.equal(toPublicText(join(homedir(), 'x')), '<home>/x');
+  assert.equal(toPublicText(`at ${repo}src/bmi.js:1`), `at <repo>${sep}src/bmi.js:1`);
+  assert.equal(toPublicText(join(homedir(), 'x')), `<home>${sep}x`);
   assert.equal(toPublicText('file:///home/realname/a\n/Users/realname/b C:\\Users\\realname\\c'), 'file://<home>/a\n<home>/b <home>\\c');
   assert.doesNotMatch(toPublicText('me@example.com ghp_abc123 ``` ::error::x'), /example|ghp_|`|::/);
 });
