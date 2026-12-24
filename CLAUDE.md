@@ -46,7 +46,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 | `tests/helpers/random.mjs` | 固定種子的亂數產生器，以及強制至少 200 輪的 `rounds()` |
 | `tools/run-checks.mjs` | 統一檢查指令 |
 | `tools/layout/` | 版面檢查：`check.mjs` 是操作流程與螢幕尺寸，`measure.mjs` 是在頁面內執行的版面判斷，套件版本固定在 `package-lock.json` |
-| `tools/health-check.mjs`、`tools/health-baseline.json` | 每日健康檢查與它的基準；測試或版面步驟變多時調高基準，不可為了通過而調低 |
+| `tools/health-check.mjs`、`tools/health-baseline.json` | 每日健康檢查與它的基準；測試或版面步驟變多時調高基準與 `tests/health-check.test.mjs` 的下限，不可為了通過而調低 |
 | `tools/bench-search.mjs`、`docs/search-performance.md` | 5 萬筆紀錄逐字搜尋的量測指令（需要 Playwright，不在統一檢查內）與結果 |
 | `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml`。版面檢查另有 `layout.yml` |
 | `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |

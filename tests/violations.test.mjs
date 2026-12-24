@@ -74,6 +74,10 @@ const violations = [
   // Health check
   ['a check that did not run counted as healthy', 'tools/health-check.mjs', replace('return { code: 2,', 'return { code: 0,'), 'health-check', 'healthy only when everything ran'],
   ['fewer tests than the baseline counted as healthy', 'tools/health-check.mjs', replace('tests < baseline.tests ? WORSE', 'tests < 0 ? WORSE'), 'health-check', 'fewer tests than the baseline'],
+  ['lowered health baseline (PR #19)', 'tools/health-baseline.json', replace(/"tests": \d+/, '"tests": 1'), 'health-check', 'the real baseline is valid'],
+  ['health baseline without a number (PR #19)', 'tools/health-check.mjs', replace('isCount(baseline?.tests) && ', ''), 'health-check', 'a baseline with a missing'],
+  ['old main reported as healthy (PR #19)', 'tools/health-check.mjs', replace('if (head !== latest)', 'if (false)'), 'health-check', 'exits 2 for an old main'],
+  ['local folders in the health report (PR #19)', 'tools/health-check.mjs', replace('toPublicText(result.output)', 'result.output'), 'health-check', 'exits 1 for a failing check'],
 
   // Behavior
   ['BMI rounded with toFixed', 'src/bmi.js', replace('function formatBmi(bmi) {', 'function formatBmi(bmi) { return bmi.toFixed(1);'), 'bmi', 'formatBmi'],
@@ -100,7 +104,7 @@ const testFiles = readdirSync(join(root, 'tests'), { recursive: true })
   .filter((name) => name.endsWith('.test.mjs') && name !== 'violations.test.mjs');
 
 const copyRepository = (folder) => {
-  for (const name of ['.github', 'index.html', 'src', 'tests', 'tools/ai-review-diff.mjs', 'tools/ai-review-verdict.mjs', 'tools/health-check.mjs', 'tools/run-checks.mjs']) {
+  for (const name of ['.github', 'index.html', 'src', 'tests', 'tools/ai-review-diff.mjs', 'tools/ai-review-verdict.mjs', 'tools/health-baseline.json', 'tools/health-check.mjs', 'tools/run-checks.mjs']) {
     cpSync(join(root, name), join(folder, name), { recursive: true });
   }
 };
