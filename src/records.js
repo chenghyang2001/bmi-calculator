@@ -5,7 +5,7 @@
 // A record is { date, heightCm, weightKg, note }, always metric. The BMI and the
 // category are never stored: they are worked out from the record when needed.
 const Records = (() => {
-  const { evaluateInputs, normalizeNumberText } = typeof module === "object" ? require("./bmi.js") : Bmi;
+  const { calculateBmi, evaluateInputs, getCategory, normalizeNumberText } = typeof module === "object" ? require("./bmi.js") : Bmi;
 
   const MAX_NOTE_LENGTH = 200;
   // Without a limit, a small file of only line breaks uses gigabytes of memory.
@@ -104,7 +104,8 @@ const Records = (() => {
     return records.filter((record) =>
       record.date.includes(needle)
       || record.note.toLowerCase().includes(needle)
-      || describeRecord(record).category.toLowerCase().includes(needle));
+      // Records are already validated, so skip the slow evaluateInputs().
+      || getCategory(calculateBmi(record.heightCm, record.weightKg)).toLowerCase().includes(needle));
   }
 
   // --- CSV ---

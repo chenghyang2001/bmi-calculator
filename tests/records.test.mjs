@@ -92,6 +92,37 @@ describe('searchRecords', () => {
       assert.deepEqual(searchRecords(records, query), expected.map((index) => records[index]));
     });
   }
+
+  // The expected matches are worked out here, in whole numbers, without src/.
+  test('finds exactly the records whose date, category or note contains the query', () => {
+    const { int, pick, string } = createRandom(20261224);
+    const categoryOf = (heightMm, weightHg) => {
+      const reaches = (tenfoldCutOff) => weightHg * 1_000_000 >= tenfoldCutOff * heightMm ** 2;
+      if (reaches(300)) return 'obese';
+      if (reaches(250)) return 'overweight';
+      return reaches(185) ? 'normal' : 'underweight';
+    };
+    for (let round = 1; round <= 1000; round += 1) {
+      const samples = Array.from({ length: 20 }, () => {
+        const [heightMm, weightHg] = [int(1400, 2000), int(400, 1300)];
+        const date = `202${int(0, 6)}-1${int(0, 2)}-2${int(0, 8)}`;
+        const note = string([...'aBeNoRwİ早É2-', ' over', 'Weight'], 8).trim();
+        return {
+          saved: record(date, heightMm / 10, weightHg / 10, note),
+          texts: [date, note.toLowerCase(), categoryOf(heightMm, weightHg)],
+        };
+      });
+      const source = pick(pick(samples).texts);
+      const start = int(0, source.length);
+      const query = pick([source.slice(start, start + int(1, 6)), string([...'ovErnm早2- '], 3)]);
+      const needle = query.trim().toLowerCase();
+      assert.deepEqual(
+        searchRecords(samples.map(({ saved }) => saved), query),
+        samples.filter(({ texts }) => texts.some((text) => text.includes(needle))).map(({ saved }) => saved),
+        `round ${round}, query ${JSON.stringify(query)}`,
+      );
+    }
+  });
 });
 
 describe('toCsv', () => {
