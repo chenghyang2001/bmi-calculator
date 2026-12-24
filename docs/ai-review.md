@@ -8,7 +8,7 @@
 | 安全審查 | `.github/workflows/security-review.yml` | 用 `anthropics/claude-code-action` 審查安全 |
 | 隱私審查 | `.github/workflows/privacy-review.yml` | 用 `anthropics/claude-code-action` 審查隱私 |
 
-兩個審查只差在審查重點，共用的步驟寫在 `ai-review.yml`，由 `tools/ai-review-verdict.mjs` 判定結果。
+兩個審查只差在審查重點，共用的步驟寫在 `ai-review.yml`：`tools/ai-review-diff.mjs` 產生要審查的變更，`tools/ai-review-verdict.mjs` 判定結果。
 
 ## 怎麼看結果
 
@@ -44,12 +44,14 @@ PR 的內容一律當成不受信任的輸入。
 - 權限只有 `contents: read`。用 job 自己的唯讀 token，不安裝 GitHub App，也不需要 `id-token`。
 - Claude 只有 Read、Grep、Glob 三個工具，並以 `--restricted` 限制在 checkout 目錄內：不能執行指令、寫檔或連網，也不載入 PR 帶來的設定。審查期間不執行 PR 的程式。
 - action 固定到 commit SHA，完整對話不寫進公開的執行紀錄。
-- 審查文字輸出前會移除控制字元與 workflow 指令寫法，並放在程式碼區塊裡。
+- 產生變更內容時不採用 PR 自己的 `.gitattributes`，避免變更被標成不顯示。圖片與字型以外的二進位變更看不到內容，直接判為不通過。
+- 審查結果以檔案路徑傳遞，不放進環境變數，因為 GitHub 會把環境變數印在公開紀錄。顯示前會移除控制字元、workflow 指令寫法、email 與常見格式的 token，並放在程式碼區塊裡。
+- 設定 secret 後，PR 的變更和 Claude 讀取的 repo 檔案會送到 Anthropic 處理。這些內容在公開 repo 本來就看得到；如果 repo 改成私人，要重新考慮。網頁使用者的身高、體重與紀錄不會進到這個流程。
 
-`tests/ai-review.test.mjs` 會檢查判定規則，以及 SHA、權限、觸發事件和工具清單。
+`tests/ai-review.test.mjs` 會檢查判定規則、變更是否完整，以及 SHA、權限、觸發事件、步驟順序和工具清單。
 
 ## 限制
 
 - prompt injection 只能降低，不能根除。PR 裡的文字仍可能誤導審查者給出通過，所以綠燈是輔助，不是保證。
-- `pull_request` 用的是 PR 版本的 workflow。能推分支到這個 repo 的人可以在自己的 PR 改掉審查規則，也能取得 secret。改到 `.github/` 或 `tools/ai-review-verdict.mjs` 的 PR 要另外由人或獨立討論串審查。
-- 有 secret 時的實際審查還沒有在 GitHub 上執行過。設定後第一次執行要確認它真的能完成，並檢查結論是否合理。
+- `pull_request` 用的是 PR 版本的 workflow。能推分支到這個 repo 的人可以在自己的 PR 改掉審查規則，也能取得 secret。改到 `.github/` 或 `tools/ai-review-*.mjs` 的 PR 要另外由人或獨立討論串審查。
+- 有 secret 時的實際審查還沒有在 GitHub 上執行過。設定後第一次執行要確認它真的能完成、結論合理，並檢查公開紀錄沒有不該出現的內容。

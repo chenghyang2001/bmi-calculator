@@ -63,11 +63,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Write the diff for the reviewer
-        run: |
-          rm -rf .ai-review
-          mkdir .ai-review
-          git diff --no-ext-diff --no-textconv HEAD^1 HEAD > .ai-review/changes.diff
-          git diff --no-ext-diff --no-textconv --stat HEAD^1 HEAD
+        run: node tools/ai-review-diff.mjs HEAD^1 HEAD .ai-review/changes.diff
       - name: Review
         id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -114,5 +110,6 @@ jobs:
         env:
           REVIEW_TOPIC: ${{ inputs.topic }}
           REVIEW_CONCLUSION: ${{ steps.claude.outputs.conclusion }}
-          REVIEW_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          # A path, not the review itself: GitHub prints env values in the public log.
+          REVIEW_FILE: ${{ steps.claude.outputs.execution_file }}
         run: node tools/ai-review-verdict.mjs

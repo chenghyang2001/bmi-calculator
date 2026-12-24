@@ -31,6 +31,9 @@ node tools/run-checks.mjs
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
 | `tests/helpers/random.mjs` | 固定種子的亂數產生器 |
 | `tools/run-checks.mjs` | 統一檢查指令 |
+| `.github/workflows/` | 三個獨立的 PR workflow：`check.yml`（Test）、`security-review.yml`、`privacy-review.yml`；後兩者共用 `ai-review.yml` |
+| `tools/ai-review-diff.mjs`、`tools/ai-review-verdict.mjs` | AI 審查用：產生要審查的變更、判定審查結果 |
+| `docs/ai-review.md` | AI 審查的看法、secret 設定步驟、安全設計與限制；改 workflow 前先讀 |
 | `README.md`、`docs/user-guide.md` | 給使用者看的介紹與操作說明；改到畫面文字或行為時要一起更新 |
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
@@ -73,5 +76,7 @@ node tools/run-checks.mjs
 - 缺依賴、金鑰或工具時講清楚並停下，不可用假資料或假結果代替。
 - 同一個錯誤連續三次沒有進步就停下回報。
 - 寫程式的人不可審查自己的 PR；安全與隱私各由獨立的審查者審查。
+- PR 檢查列表的「審查結論」顯示 Skipped 就是沒有審查，不是通過；workflow 整體的綠勾也不算數，仍要由獨立的審查者審查。
+- workflow 的 action 固定到 commit SHA，權限只給 `contents: read`。AI 審查只用 `CLAUDE_CODE_OAUTH_TOKEN`，不可用 `ANTHROPIC_API_KEY`。
 - 不加執行期依賴。身高、體重只留在瀏覽器，不可傳到外部。
 - 表單欄位只用 `id`，不可加 `name`：script 載入前按 Calculate 會觸發瀏覽器原生送出，有 `name` 的值會出現在網址上。

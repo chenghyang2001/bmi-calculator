@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { judge, report, toPlainText } from '../tools/ai-review-verdict.mjs';
 
 const script = fileURLToPath(new URL('../tools/ai-review-verdict.mjs', import.meta.url));
+const diffScript = fileURLToPath(new URL('../tools/ai-review-diff.mjs', import.meta.url));
 const workflowsDir = new URL('../.github/workflows/', import.meta.url);
 const workflows = readdirSync(workflowsDir)
   .filter((name) => /\.ya?ml$/.test(name))
@@ -16,7 +19,15 @@ const workflows = readdirSync(workflowsDir)
   });
 
 const finding = (severity) => ({ severity, file: 'src/a.js', problem: 'x' });
-const review = (fields) => JSON.stringify({ verdict: 'pass', summary: 'ok', findings: [], ...fields });
+const log = (structured_output, fields) =>
+  JSON.stringify([{ type: 'system' }, { type: 'result', subtype: 'success', is_error: false, structured_output, ...fields }]);
+const review = (fields) => log({ verdict: 'pass', summary: 'ok', findings: [], ...fields });
+
+function temporaryFolder(t) {
+  const folder = mkdtempSync(join(tmpdir(), 'ai-review-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
 
 test('a review passes only with an explicit and consistent pass', () => {
   assert.equal(judge('success', review()).passed, true);
@@ -30,8 +41,14 @@ const rejected = {
   'the output is missing': ['success', undefined],
   'the output is not JSON': ['success', 'verdict: pass'],
   'the output is null': ['success', 'null'],
-  'the output is a string': ['success', '"pass"'],
-  'the output is an empty object': ['success', '{}'],
+  'the output has no messages': ['success', '[]'],
+  'the output has no result message': ['success', '[{"type":"system"}, null]'],
+  'the session ended with an error': ['success', log({ verdict: 'pass', summary: 'ok', findings: [] }, { is_error: true })],
+  'the session ran out of turns': ['success', log({ verdict: 'pass', summary: 'ok', findings: [] }, { subtype: 'error_max_turns' })],
+  'the review is missing': ['success', log(undefined)],
+  'the review is null': ['success', log(null)],
+  'the review is a string': ['success', log('pass')],
+  'the review is an empty object': ['success', log({})],
   'the verdict is unknown': ['success', review({ verdict: 'PASS' })],
   'the summary is empty': ['success', review({ summary: ' ' })],
   'findings are missing': ['success', review({ findings: undefined })],
@@ -47,23 +64,29 @@ for (const [name, [conclusion, output]] of Object.entries(rejected)) {
   });
 }
 
-test('the command exits 0 on a pass and 1 otherwise', () => {
-  const run = (env) =>
-    spawnSync(process.execPath, [script], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', ...env } });
-  const pass = run({ REVIEW_CONCLUSION: 'success', REVIEW_OUTPUT: review(), REVIEW_TOPIC: '安全審查' });
+test('the command exits 0 on a pass and 1 otherwise', (t) => {
+  const file = join(temporaryFolder(t), 'log.json');
+  const run = (env, content) => {
+    if (content !== undefined) writeFileSync(file, content);
+    return spawnSync(process.execPath, [script], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_STEP_SUMMARY: '', REVIEW_FILE: file, ...env },
+    });
+  };
+  const pass = run({ REVIEW_CONCLUSION: 'success', REVIEW_TOPIC: '安全審查' }, review());
   assert.equal(pass.status, 0, pass.stderr);
   assert.match(pass.stdout, /安全審查：通過/);
-  const fail = run({ REVIEW_CONCLUSION: 'success', REVIEW_OUTPUT: review({ verdict: 'fail' }) });
+  const fail = run({ REVIEW_CONCLUSION: 'success' }, review({ verdict: 'fail' }));
   assert.equal(fail.status, 1);
-  const nothing = run({ REVIEW_CONCLUSION: '', REVIEW_OUTPUT: '' });
+  const nothing = run({ REVIEW_CONCLUSION: 'success', REVIEW_FILE: '' });
   assert.equal(nothing.status, 1);
   assert.match(nothing.stdout, /沒有有效結論/);
 });
 
 test('review text cannot act as a workflow command, Markdown or a second line', () => {
-  const hostile = 'a\n::error::x\r\n##[group]y\u2028```\n<img src=x> @someone sk-ant-oat01-abc_DEF';
+  const hostile = 'a\n::error::x\r\n##[group]y\u2028```\n<img src=x> @someone sk-ant-oat01-abc_DEF ghs_abc123 a.b@example.com';
   const plain = toPlainText(hostile);
-  assert.doesNotMatch(plain, /[\n\r\u2028`]|::|##\[|sk-ant-/);
+  assert.doesNotMatch(plain, /[\n\r\u2028`]|::|##\[|sk-ant-|ghs_|example\.com/);
   const result = judge('success', review({ summary: hostile, findings: [{ ...finding('low'), file: hostile }] }));
   const { lines, markdown } = report('安全審查', result);
   assert.ok(lines.every((line) => !/[\n\r]|::|##\[/.test(line)));
@@ -103,6 +126,53 @@ test('without a secret, the review job is skipped rather than passed', () => {
   // A skipped job shows its name as written, so it must say so without expressions.
   assert.match(job, /^ {4}name: 審查結論（Skipped＝略過，未審查）$/m);
   assert.doesNotMatch(text, /continue-on-error/);
+});
+
+test('the review job writes the diff first and ends with the verdict', () => {
+  const { text } = workflows.find(({ name }) => name === 'ai-review.yml');
+  const job = text.slice(text.indexOf('\n  review:'));
+  const [checkout, diff, claude, verdict, ...rest] = job.split(/^ {6}- /m).slice(1);
+  assert.match(checkout, /^uses: actions\/checkout@/);
+  assert.match(diff, /^ {8}run: node tools\/ai-review-diff\.mjs HEAD\^1 HEAD \.ai-review\/changes\.diff\s*$/m);
+  assert.match(claude, /uses: anthropics\/claude-code-action@/);
+  assert.match(verdict, /^ {8}if: \$\{\{ !cancelled\(\) \}\}$/m);
+  assert.match(verdict, /^ {8}run: node tools\/ai-review-verdict\.mjs\s*$(?![\s\S]*\S)/m);
+  assert.deepEqual(rest, []);
+  // GitHub prints env values in the public log, so the review text can't go there.
+  assert.doesNotMatch(text, /structured_output/);
+});
+
+test('a pull request cannot hide a change from the reviewer', (t) => {
+  const repo = temporaryFolder(t);
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8' });
+  const commit = (files) => {
+    for (const [name, content] of Object.entries(files)) writeFileSync(join(repo, name), content);
+    git('add', '-A');
+    git('commit', '-qm', 'x');
+  };
+  const run = () => {
+    const result = spawnSync(process.execPath, [diffScript, 'HEAD^1', 'HEAD', '.ai-review/changes.diff'], { cwd: repo, encoding: 'utf8' });
+    return { status: result.status, stderr: result.stderr, diff: readFileSync(join(repo, '.ai-review/changes.diff'), 'utf8') };
+  };
+  git('init', '-q');
+  commit({ 'a.js': 'let a;\n' });
+
+  commit({ 'a.js': 'let hidden;\n', '.gitattributes': '*.js -diff\n', 'a.png': '\0' });
+  const attributes = run();
+  assert.equal(attributes.status, 0, attributes.stderr);
+  assert.match(attributes.diff, /^\+let hidden;$/m);
+  assert.match(attributes.diff, /a\.png/);
+
+  // The output folder is a link that the pull request brought along.
+  rmSync(join(repo, '.ai-review'), { recursive: true });
+  const outside = temporaryFolder(t);
+  symlinkSync(outside, join(repo, '.ai-review'));
+  commit({ 'a.js': 'let hidden; // \0\n' });
+  const binary = run();
+  assert.equal(binary.status, 1);
+  assert.match(binary.stderr, /a\.js/);
+  assert.deepEqual(readdirSync(outside), []);
 });
 
 test('the reviewer can only read files', () => {
