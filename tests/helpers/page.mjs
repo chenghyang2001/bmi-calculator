@@ -7,7 +7,9 @@ const root = new URL('../../', import.meta.url);
 
 export function readPage() {
   const html = readFileSync(new URL('index.html', root), 'utf8')
-    .replace(/<!--[\s\S]*?-->/g, '');
+    // Comments end where a browser ends them: <!--> is a whole comment, and a
+    // "<!--" inside a script is not a comment.
+    .replace(/(<script\b[^>]*>[\s\S]*?<\/script\s*>)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/gi, (_, script) => script ?? '');
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
     .map(([, attributes, code]) => ({
       attributes,

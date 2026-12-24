@@ -1,8 +1,11 @@
 // Checks index.html: required elements, local-only scripts, and that the page
 // is wired to src/bmi.js.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { loadPage, readPage } from './helpers/page.mjs';
+
+const srcDir = new URL('../src/', import.meta.url);
 
 const REQUIRED_IDS = [
   'bmi-form', 'height', 'weight', 'calculate',
@@ -28,9 +31,10 @@ describe('markup', () => {
   // Until the scripts have loaded, Calculate submits the form natively. A named
   // field would then put the user's height or weight in the URL.
   test('no form field has a name, so a native submit sends no values', () => {
-    const fields = markup.match(/<(input|select|textarea|button)\b[^>]*>/gi) ?? [];
-    assert.ok(fields.length > 0, 'found no form fields');
-    assert.deepEqual(fields.filter((tag) => /\sname\s*=/i.test(tag)), []);
+    // Looks at the whole page, not at single tags, so that no odd way to write a
+    // tag gets past it. Only the viewport <meta> has a name.
+    const rest = markup.replace('<meta name="viewport"', '<meta');
+    assert.doesNotMatch(rest, /(?<![\w-])name\s*=/i);
   });
 
   test('scripts are local classic scripts, so the page works from file://', () => {
@@ -41,6 +45,16 @@ describe('markup', () => {
     }
     // Every opening tag was parsed above, including any without a closing tag.
     assert.equal(scripts.length, scriptTagCount);
+  });
+
+  // Notes, imported files and localStorage are untrusted. The scripts show them
+  // with textContent only, so nothing may turn text into HTML or code.
+  test('no script turns text into HTML or code', () => {
+    const files = readdirSync(srcDir).filter((name) => name.endsWith('.js'));
+    const code = [...scripts.map((script) => script.code), ...files.map((name) => readFileSync(new URL(name, srcDir), 'utf8'))];
+    for (const text of code) {
+      assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML|setHTML|document\.write|createContextualFragment|DOMParser|srcdoc|\beval\b|\bFunction\s*\(/);
+    }
   });
 });
 

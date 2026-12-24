@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import Records from '../src/records.js';
-import { createRandom } from './helpers/random.mjs';
+import { createRandom, rounds } from './helpers/random.mjs';
 
 const { createRecord, addRecords, searchRecords, toCsv, fromCsv, serialize, deserialize } = Records;
 
@@ -243,7 +243,7 @@ describe('round trips', () => {
   test(`random records survive CSV and storage unchanged (${ROUNDS} rounds, seed ${SEED})`, () => {
     const random = createRandom(SEED);
     let formulaLike = 0;
-    for (let round = 0; round < ROUNDS; round += 1) {
+    for (const round of rounds(ROUNDS)) {
       const records = Array.from({ length: random.int(0, 4) }, () => record(
         `20${random.int(10, 99)}-0${random.int(1, 9)}-${random.int(10, 28)}${random.pick(['', ' 07:05', ' 23:59'])}`,
         random.int(5000, 30000) / 100,

@@ -101,7 +101,28 @@ test('security and privacy reviews are separate workflows that share the same st
   }
 });
 
+// GitHub prints env values and scripts in the public log, and runs what an
+// expression puts into a script. So text written by a pull request or a model must
+// not be used here: pass it as a file. Add an expression only when its value can't
+// be chosen by a pull request author.
+const TRUSTED_EXPRESSIONS = [
+  '!cancelled()',
+  'github.event.pull_request.number',
+  'github.token',
+  'inputs.focus',
+  'inputs.topic',
+  'secrets.CLAUDE_CODE_OAUTH_TOKEN',
+  "secrets.CLAUDE_CODE_OAUTH_TOKEN != ''",
+  'steps.claude.outputs.conclusion',
+  'steps.claude.outputs.execution_file', // a path, not the text itself
+  'steps.secret.outputs.present',
+];
 for (const { name, text } of workflows) {
+  test(`${name} uses only expressions with trusted values`, () => {
+    const used = [...text.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => match[1].trim());
+    assert.deepEqual(used.filter((expression) => !TRUSTED_EXPRESSIONS.includes(expression)), []);
+  });
+
   test(`${name} keeps the workflow security rules`, () => {
     for (const [, action] of text.matchAll(/uses:\s*(\S+)/g)) {
       assert.match(action, /^\.\/|@[0-9a-f]{40}$/, `${action} is not pinned to a commit SHA`);
@@ -153,7 +174,7 @@ test('a pull request cannot hide a change from the reviewer', (t) => {
   };
   const run = () => {
     const result = spawnSync(process.execPath, [diffScript, 'HEAD^1', 'HEAD', '.ai-review/changes.diff'], { cwd: repo, encoding: 'utf8' });
-    return { status: result.status, stderr: result.stderr, diff: readFileSync(join(repo, '.ai-review/changes.diff'), 'utf8') };
+    return { ...result, diff: readFileSync(join(repo, '.ai-review/changes.diff'), 'utf8') };
   };
   git('init', '-q');
   commit({ 'a.js': 'let a;\n' });
@@ -164,6 +185,13 @@ test('a pull request cannot hide a change from the reviewer', (t) => {
   assert.match(attributes.diff, /^\+let hidden;$/m);
   assert.match(attributes.diff, /a\.png/);
 
+  // File names are printed in the log, where these would act as commands.
+  commit({ '::error::x': 'a\n', '##[error]y.bin': '\0' });
+  const names = run();
+  assert.match(names.stdout, /error: :x/);
+  assert.match(names.stderr, /error\]y\.bin/);
+  assert.doesNotMatch(names.stdout + names.stderr, /::|##\[/);
+
   // The output folder is a link that the pull request brought along.
   rmSync(join(repo, '.ai-review'), { recursive: true });
   const outside = temporaryFolder(t);
@@ -173,6 +201,11 @@ test('a pull request cannot hide a change from the reviewer', (t) => {
   assert.equal(binary.status, 1);
   assert.match(binary.stderr, /a\.js/);
   assert.deepEqual(readdirSync(outside), []);
+});
+
+test('the full conversation stays out of the public log', () => {
+  const { text } = workflows.find(({ name }) => name === 'ai-review.yml');
+  assert.deepEqual(text.match(/show_full_output.*$/gm), ['show_full_output: "false"']);
 });
 
 test('the reviewer can only read files', () => {

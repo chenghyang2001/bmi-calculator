@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { toPlainText } from './ai-review-verdict.mjs';
 
 const VIEWABLE_AS_BINARY = /\.(png|jpe?g|gif|webp|ico|woff2?)$/i;
 
@@ -22,7 +23,8 @@ const diff = (...options) =>
 rmSync(dirname(output), { recursive: true, force: true });
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, diff());
-console.log(diff('--stat'));
+// The pull request chooses the file names, so they are printed as plain text.
+console.log(diff('--stat').split('\n').map(toPlainText).join('\n'));
 
 // "-<tab>-<tab>name" marks a binary file.
 const hidden = diff('--numstat', '-z')
@@ -31,6 +33,6 @@ const hidden = diff('--numstat', '-z')
   .map((line) => line.slice(4))
   .filter((name) => !VIEWABLE_AS_BINARY.test(name));
 if (hidden.length > 0) {
-  console.error(`無法審查，這些二進位變更看不到內容：${JSON.stringify(hidden)}`);
+  console.error(`無法審查，這些二進位變更看不到內容：${toPlainText(JSON.stringify(hidden))}`);
   process.exitCode = 1;
 }
