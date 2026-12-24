@@ -89,7 +89,7 @@ const Bmi = (() => {
     return null;
   }
 
-  // The only entry point the page uses. Takes the raw input strings and returns
+  // The only source of results for the page. Takes the raw input strings and returns
   // either { ok: false, error } or { ok: true, bmi, bmiText, category }, so
   // invalid input can never carry a result.
   function evaluateInputs(heightRaw, weightRaw) {
@@ -98,6 +98,32 @@ const Bmi = (() => {
 
     const bmi = calculateBmi(parseNumber(heightRaw), parseNumber(weightRaw));
     return { ok: true, bmi, bmiText: formatBmi(bmi), category: getCategory(bmi) };
+  }
+
+  // Limits for looksSwapped(). A real BMI is almost never above 100, so a value
+  // above it suggests a mistake. A high but possible BMI must not be questioned:
+  // missing a mistake is better than doubting someone's real measurements.
+  const HIGHEST_REAL_BMI = 100;
+  // Swapping has to give an ordinary BMI. Otherwise the mistake is another one,
+  // such as a typo, and the hint would point the wrong way.
+  const PLAUSIBLE_BMI = Object.freeze({ min: 10, max: 60 });
+
+  // Whether the height was probably typed as the weight and the other way round.
+  // Only a hint: it never changes what evaluateInputs() returns. Takes metric raw
+  // strings. The tolerance is the one in getCategory(): 130 cm and 16.9 kg is
+  // exactly 10, but computes as 9.999999999999998.
+  function looksSwapped(heightRaw, weightRaw) {
+    // Also rejects anything that is not a readable, non-negative number, because
+    // both fields are checked here, each as the other one.
+    if (validateInputs(weightRaw, heightRaw) !== null) return false;
+
+    const height = parseNumber(heightRaw);
+    const weight = parseNumber(weightRaw);
+    const swappedBmi = calculateBmi(weight, height);
+    if (swappedBmi < PLAUSIBLE_BMI.min - 1e-9 || swappedBmi > PLAUSIBLE_BMI.max + 1e-9) return false;
+
+    return validateInputs(heightRaw, weightRaw) !== null
+      || calculateBmi(height, weight) > HIGHEST_REAL_BMI + 1e-9;
   }
 
   return Object.freeze({
@@ -110,6 +136,7 @@ const Bmi = (() => {
     validateField,
     validateInputs,
     evaluateInputs,
+    looksSwapped,
     CATEGORIES,
     HEIGHT_LIMITS,
     WEIGHT_LIMITS,

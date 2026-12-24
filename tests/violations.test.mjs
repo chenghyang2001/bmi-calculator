@@ -81,6 +81,10 @@ const violations = [
 
   // Behavior
   ['BMI rounded with toFixed', 'src/bmi.js', replace('function formatBmi(bmi) {', 'function formatBmi(bmi) { return bmi.toFixed(1);'), 'bmi', 'formatBmi'],
+  ['swap hint for a high but possible BMI', 'src/bmi.js', replace('HIGHEST_REAL_BMI = 100', 'HIGHEST_REAL_BMI = 50'), 'bmi', 'BMI 80 is high but possible'],
+  ['swap hint that screen readers do not announce', 'index.html', replace(/<div role="status">(\s*<p id="swap-hint")/, '<div><p id="swap-hint"'), 'page', 'the swap hint starts hidden, in a live region'],
+  ['swap hint in imperial', 'index.html', replace('UnitSwitch.isMetric() && ', ''), 'page', 'imperial never shows the swap hint'],
+  ['swap hint left after switching units', 'src/unit-switch.js', replace('element("swap-hint").hidden = true;', ''), 'page', 'switching units hides the swap hint'],
   ['Reset keeps an unsaved note (PR #12)', 'src/records-panel.js', replace('element("bmi-form").addEventListener("reset"', 'element("bmi-form").addEventListener("never"'), 'records-page', 'Reset discards a note'],
 ];
 

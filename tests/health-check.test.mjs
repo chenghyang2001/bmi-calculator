@@ -13,8 +13,8 @@ const script = fileURLToPath(new URL('../tools/health-check.mjs', import.meta.ur
 const baseline = { tests: 100, layoutSteps: 34 };
 
 // Raise these together with tools/health-baseline.json; never lower them.
-const MIN_TESTS = 408;
-const MIN_LAYOUT_STEPS = 68;
+const MIN_TESTS = 447;
+const MIN_LAYOUT_STEPS = 72;
 
 test('the real baseline is valid and not lowered', () => {
   const real = JSON.parse(readFileSync(new URL('../tools/health-baseline.json', import.meta.url), 'utf8'));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import Bmi from '../src/bmi.js';
 
-const { calculateBmi, formatBmi, getCategory, validateInputs, evaluateInputs } = Bmi;
+const { calculateBmi, formatBmi, getCategory, validateInputs, evaluateInputs, looksSwapped } = Bmi;
 
 describe('calculateBmi', () => {
   // [heightCm, weightKg, expected unrounded BMI]
@@ -131,4 +131,45 @@ describe('evaluateInputs', () => {
     const { bmiText, category } = evaluateInputs('200', '99.84'); // 24.96
     assert.deepEqual([bmiText, category], ['25.0', 'Normal']);
   });
+});
+
+describe('looksSwapped', () => {
+  // [height, weight, expected, why]
+  const cases = [
+    ['65', '170', true, 'BMI 402.4, swapped 22.5'],
+    ['45', '170', true, 'height out of range, swapped 15.6'],
+    ['６５，５', ' 172,5 ', true, 'full-width digits and decimal commas'],
+    ['170', '65', false, 'an ordinary measurement'],
+    ['150', '180', false, 'BMI 80 is high but possible'],
+    ['20', '700', false, 'out of range either way'],
+    ['50', '650', false, 'swapped height out of range'],
+    ['1.7', '65', false, 'height in meters, not swapped'],
+
+    // The BMI has to be above 100.
+    ['120', '144', false, 'BMI exactly 100'],
+    ['119', '141.61', false, 'BMI exactly 100, computed as 100.00000000000001'],
+    ['120', '144.1', true, 'BMI just above 100'],
+
+    // The swapped BMI has to be from 10 to 60.
+    ['40', '200', true, 'swapped exactly 10'],
+    ['16.9', '130', true, 'swapped exactly 10, computed as 9.999999999999998'],
+    ['39.9', '200', false, 'swapped just below 10'],
+    ['60', '100', true, 'swapped exactly 60'],
+    ['29.4', '70', true, 'swapped exactly 60, computed as 60.00000000000001'],
+    ['60.1', '100', false, 'swapped just above 60'],
+
+    ['', '170', false, 'no height'],
+    ['65', '   ', false, 'no weight'],
+    ['', '', false, 'both empty'],
+    ['abc', '170', false, 'height is not a number'],
+    ['65', '170kg', false, 'weight is not a number'],
+    ['-65', '170', false, 'negative height'],
+    ['0', '170', false, 'height is zero'],
+    ['65', '9'.repeat(400), false, 'a very long number'],
+  ];
+  for (const [height, weight, expected, why] of cases) {
+    test(`looksSwapped is ${expected}: ${why}`, () => {
+      assert.equal(looksSwapped(height, weight), expected);
+    });
+  }
 });
