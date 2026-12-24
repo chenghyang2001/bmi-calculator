@@ -19,7 +19,10 @@ node tools/run-checks.mjs
 | `src/bmi.js` | 計算、分類、輸入驗證。全是純函式，不碰 DOM、儲存或網路 |
 | `index.html` | 畫面、樣式，以及把表單接到 `Bmi.evaluateInputs()` 的程式 |
 | `tests/*.test.mjs` | 測試，用 Node 內建的 `node:test` |
+| `tests/properties.test.mjs` | 性質測試：固定種子亂數，每項性質 1000 輪（不可低於 200） |
+| `tests/eval.test.mjs`、`tests/eval-cases.json` | 固定 eval 題，從頁面輸入並比對畫面，全過才算過 |
 | `tests/helpers/page.mjs` | 不開瀏覽器就能載入 `index.html` 的簡易假 DOM |
+| `tests/helpers/random.mjs` | 固定種子的亂數產生器 |
 | `tools/run-checks.mjs` | 統一檢查指令 |
 
 - 頁面只呼叫 `Bmi.evaluateInputs(heightRaw, weightRaw)`。它回傳 `{ ok: false, error }` 或 `{ ok: true, bmi, bmiText, category }`，所以不合法的輸入不會帶有結果。計算邏輯不要寫回 `index.html`。
@@ -30,6 +33,8 @@ node tools/run-checks.mjs
 ## 新增檢查
 
 在 `tests/` 新增一個 `*.test.mjs` 檔，檢查指令會自動執行，不用改 `tools/run-checks.mjs` 或 workflow。
+
+性質測試和 eval 的預期值都獨立於 `src/bmi.js`，不可改成從程式匯入或複製程式的輸出。性質測試失敗時，訊息會附種子、輪次和輸入值，重跑會得到同樣的結果。
 
 ## 已確認的行為
 
