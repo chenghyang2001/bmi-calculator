@@ -86,7 +86,7 @@ describe('saving', () => {
     const [first, second] = [loadPage({ storage }), loadPage({ storage })];
     save(first, '170', '65', 'one');
     save(second, '170', '66', 'two');
-    first.window.dispatch('storage', { key: KEY });
+    first.storageChanged(KEY);
     assert.equal(shown(first).length, 2);
     assert.equal(shown(second).length, 2);
   });
@@ -101,8 +101,7 @@ describe('storage problems', () => {
   });
 
   test('the calculator works when storage is blocked', () => {
-    const blocked = () => { throw new Error('SecurityError'); };
-    const page = loadPage({ storage: { getItem: blocked, setItem: blocked, removeItem: blocked } });
+    const page = loadPage({ storageBlocked: true });
     assert.match(text(page, 'records-error'), /does not allow/);
     calculate(page, '170', '65');
     assert.equal(text(page, 'bmi-value'), '22.5');
@@ -141,8 +140,8 @@ describe('search and delete', () => {
     assert.equal(text(page, 'records-count'), '1,234 measurements, newest 100 shown.');
   });
 
-  test('Delete all empties the storage, but only after confirmation', () => {
-    const storage = fakeStorage();
+  test('Delete all removes every measurement and nothing else, but only after confirmation', () => {
+    const storage = fakeStorage({ 'bmi-theme': 'dark' });
     save(loadPage({ storage }), '170', '65');
 
     const refused = loadPage({ storage, confirm: () => false });
@@ -153,7 +152,7 @@ describe('search and delete', () => {
     const confirmed = loadPage({ storage });
     confirmed.element('records-delete').click();
     assert.equal(shown(confirmed).length, 0);
-    assert.equal(storage.getItem(KEY), null);
+    assert.deepEqual(storage.entries(), { 'bmi-theme': 'dark' });
     assert.equal(text(confirmed, 'records-count'), 'No saved measurements yet.');
   });
 });

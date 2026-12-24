@@ -24,19 +24,30 @@ export function readPage() {
 // Runs the page scripts in order. Only ids present in the markup resolve, so
 // a script that looks up a missing element fails as it would in a browser.
 //
-// Pass the same `storage` to two pages to act out a reload or a second tab.
-// `confirm` answers the browser's confirm dialog. `downloads` collects the
-// { name, blob } of every file the page saves.
-export function loadPage({ storage = fakeStorage(), confirm = () => true } = {}) {
+// saved:          what localStorage holds before the page loads
+// storage:        the localStorage itself; give two pages the same one to act
+//                 out a reload or a second tab
+// systemDark:     whether the operating system uses a dark theme
+// storageBlocked: makes localStorage throw, as some browser settings do
+// confirm:        answers the browser's confirm dialog
+export function loadPage({
+  saved = {},
+  storage = fakeStorage(saved),
+  systemDark = false,
+  storageBlocked = false,
+  confirm = () => true,
+} = {}) {
   const { ids, scripts } = readPage();
   const elements = new Map(ids.map((id) => [id, fakeElement()]));
+  const documentElement = fakeElement();
+  const colorScheme = Object.assign(fakeElement(), { matches: systemDark });
+  const windowEvents = fakeElement();
   const blobs = new Map();
   const downloads = [];
-  const window = Object.assign(fakeElement(), { confirm });
 
   const context = vm.createContext({
-    window,
     document: {
+      documentElement,
       getElementById: (id) => elements.get(id) ?? null,
       createElement() {
         const element = fakeElement();
@@ -44,7 +55,14 @@ export function loadPage({ storage = fakeStorage(), confirm = () => true } = {})
         return element;
       },
     },
-    localStorage: storage,
+    matchMedia(query) {
+      if (query !== '(prefers-color-scheme: dark)') throw new Error(`unsupported media query: ${query}`);
+      return colorScheme;
+    },
+    get localStorage() {
+      if (storageBlocked) throw new Error('localStorage is blocked');
+      return storage;
+    },
     URL: {
       createObjectURL(blob) {
         const url = `blob:${blobs.size}`;
@@ -55,24 +73,39 @@ export function loadPage({ storage = fakeStorage(), confirm = () => true } = {})
     },
     Blob,
     TextDecoder,
+    addEventListener: windowEvents.addEventListener,
+    confirm,
     setTimeout: () => {},
     console,
   });
+  context.window = context;
 
   for (const { src, code } of scripts) {
     const source = src === null ? code : readFileSync(new URL(src, root), 'utf8');
     vm.runInContext(source, context, { filename: src ?? 'index.html', timeout: 1000 });
   }
 
-  return { element: (id) => elements.get(id), window, downloads };
+  return {
+    element: (id) => elements.get(id),
+    documentElement,
+    storage,
+    downloads, // the { name, blob } of every file the page saved
+    // Another tab changed localStorage; key is null when it was emptied.
+    storageChanged: (key) => windowEvents.dispatch('storage', { key }),
+    setSystemDark(matches) {
+      colorScheme.matches = matches;
+      colorScheme.dispatch('change');
+    },
+  };
 }
 
-export function fakeStorage(entries = {}) {
-  const items = new Map(Object.entries(entries));
+export function fakeStorage(saved = {}) {
+  const items = new Map(Object.entries(saved));
   return {
     getItem: (key) => items.get(key) ?? null,
     setItem: (key, value) => { items.set(key, String(value)); },
     removeItem: (key) => { items.delete(key); },
+    entries: () => Object.fromEntries(items), // for assertions only
   };
 }
 
@@ -87,6 +120,7 @@ function fakeElement() {
     replaceChildren(...nodes) { this.children = nodes; },
     focus() {},
     click() { this.dispatch('click'); },
+    dataset: {},
     addEventListener: (type, listener) => listeners.push([type, listener]),
     dispatch(type, properties = {}) {
       const event = { ...properties, type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };

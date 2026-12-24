@@ -4,17 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BMI Calculator</title>
+  <link rel="stylesheet" href="src/theme.css">
+  <script src="src/theme.js"></script>
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #1d2b2a;
-      --muted: #556664;
-      --line: #84938f;
-      --accent: #0b6b5d;
-      --accent-dark: #08493f;
-      --error: #c0392b;
-    }
-
     * {
       box-sizing: border-box;
     }
@@ -25,7 +17,7 @@
       display: grid;
       place-items: center;
       padding: 1.5rem;
-      background: #e8efed;
+      background: var(--page);
       color: var(--ink);
       font: 1rem/1.5 system-ui, sans-serif;
     }
@@ -34,7 +26,7 @@
       width: 100%;
       max-width: 24rem;
       padding: 2rem;
-      background: #fff;
+      background: var(--surface);
       border-radius: 0.75rem;
     }
 
@@ -62,6 +54,7 @@
       padding: 0.625rem 0.75rem;
       border: 1px solid var(--line);
       border-radius: 0.375rem;
+      background: var(--surface);
       color: inherit;
       font: inherit;
     }
@@ -72,14 +65,14 @@
       border: 0;
       border-radius: 0.375rem;
       background: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
       font: inherit;
       font-weight: 600;
       cursor: pointer;
     }
 
     button:hover {
-      background: var(--accent-dark);
+      background: var(--accent-hover);
     }
 
     button[type="reset"] {
@@ -90,7 +83,7 @@
     }
 
     button[type="reset"]:hover {
-      background: #e8efed;
+      background: var(--hover);
     }
 
     input:focus-visible,
@@ -132,6 +125,7 @@
 </head>
 <body>
   <main>
+    <button id="theme-toggle" type="button" hidden></button>
     <h1>BMI Calculator</h1>
     <p class="intro">Enter your height and weight to find your body mass index.</p>
 
@@ -232,6 +226,9 @@
       document.getElementById("result").hidden = true;
       RecordsPanel.withdraw();
     });
+
+    // Last, so the calculator is already working if the theme cannot load.
+    Theme.bindToggle(document.getElementById("theme-toggle"));
   </script>
 </body>
 </html>
