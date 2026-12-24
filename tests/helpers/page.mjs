@@ -23,20 +23,54 @@ export function readPage() {
 
 // Runs the page scripts in order. Only ids present in the markup resolve, so
 // a script that looks up a missing element fails as it would in a browser.
-export function loadPage() {
+//
+// saved:          what localStorage holds before the page loads
+// systemDark:     whether the operating system uses a dark theme
+// storageBlocked: makes localStorage throw, as some browser settings do
+export function loadPage({ saved = {}, systemDark = false, storageBlocked = false } = {}) {
   const { ids, scripts } = readPage();
   const elements = new Map(ids.map((id) => [id, fakeElement()]));
+  const documentElement = fakeElement();
+  const colorScheme = Object.assign(fakeElement(), { matches: systemDark });
+  const storage = fakeStorage(saved);
   const context = vm.createContext({
-    document: { getElementById: (id) => elements.get(id) ?? null },
+    document: { documentElement, getElementById: (id) => elements.get(id) ?? null },
+    matchMedia(query) {
+      if (query !== '(prefers-color-scheme: dark)') throw new Error(`unsupported media query: ${query}`);
+      return colorScheme;
+    },
+    get localStorage() {
+      if (storageBlocked) throw new Error('localStorage is blocked');
+      return storage;
+    },
     console,
   });
+  context.window = context;
 
   for (const { src, code } of scripts) {
     const source = src === null ? code : readFileSync(new URL(src, root), 'utf8');
     vm.runInContext(source, context, { filename: src ?? 'index.html', timeout: 1000 });
   }
 
-  return { element: (id) => elements.get(id) };
+  return {
+    element: (id) => elements.get(id),
+    documentElement,
+    storage,
+    setSystemDark(matches) {
+      colorScheme.matches = matches;
+      colorScheme.dispatch('change');
+    },
+  };
+}
+
+function fakeStorage(saved) {
+  const items = new Map(Object.entries(saved));
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => { items.set(key, String(value)); },
+    removeItem: (key) => { items.delete(key); },
+    entries: () => Object.fromEntries(items), // for assertions only
+  };
 }
 
 function fakeElement() {
@@ -45,6 +79,7 @@ function fakeElement() {
     value: '',
     textContent: '',
     hidden: false,
+    dataset: {},
     addEventListener: (type, listener) => listeners.push([type, listener]),
     dispatch(type) {
       const event = { type, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
