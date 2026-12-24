@@ -121,6 +121,8 @@ for (const { name, text } of workflows) {
   test(`${name} uses only expressions with trusted values`, () => {
     const used = [...text.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => match[1].trim());
     assert.deepEqual(used.filter((expression) => !TRUSTED_EXPRESSIONS.includes(expression)), []);
+    // The same text, as variables that every script already has.
+    assert.doesNotMatch(text, /GITHUB_HEAD_REF|GITHUB_EVENT_PATH/);
   });
 
   test(`${name} keeps the workflow security rules`, () => {

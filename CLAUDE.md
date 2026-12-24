@@ -57,6 +57,7 @@ node tools/layout/check.mjs --screenshots <資料夾>
 - 英制的範圍就是公制範圍，不另訂一套。英尺只收整數，因為 `5.11` 常被用來表示 5 呎 11 吋。
 - `src/` 的檔案必須是傳統 script，不可用 `type="module"` 或 `import`／`export`：瀏覽器會擋掉 `file://` 下的 ES module。檔尾的 `module.exports` 是給 Node 測試用的，因此也不要加入設了 `"type": "module"` 的 `package.json`。
 - `index.html` 載入 script 只能寫成 `<script src="src/檔名.js">`，測試會擋掉其他寫法，包括外部網址。
+- `index.html` 不可有 HTML 註解：測試用正規表示式讀頁面，註解可能讓內容躲過檢查。說明寫在 CSS 或 script 的註解。
 - 顏色只在 `src/theme.css` 用 `light-dark(淺色, 深色)` 定義，其他地方一律用 `var(--名稱)`，新元素就會自動支援深色模式。測試會擋掉寫死的顏色、未定義的變數和不足的對比度；新增文字與背景的組合時，要加進 `tests/theme.test.mjs` 的對比清單。
 - 尺寸用 `rem`，寬度不可寫死：手機把文字放大到 200% 時不可破版。`min(…rem, …vw)` 的 `vw` 上限就是為此而設，不可拿掉。
 - `src/theme.js` 必須在 `<head>` 載入，才能在第一次繪製前套用主題，避免閃爍。

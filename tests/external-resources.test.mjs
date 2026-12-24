@@ -38,6 +38,11 @@ test('index.html has no element that embeds or redirects to another page', () =>
   assert.doesNotMatch(markup, /<(iframe|frame|object|embed|base|portal)\b|http-equiv/i);
 });
 
+// In an attribute, &#117;rl( is url(. The references allowed here can't spell an address.
+test('index.html has only harmless character references', () => {
+  assert.doesNotMatch(markup, /&(?!(amp|lt|gt|quot|nbsp);)[#a-z]/i);
+});
+
 test('the CSS in index.html loads only local files', () => assertLocalCss(markup));
 
 for (const name of readdirSync(srcDir).filter((file) => file.endsWith('.css'))) {

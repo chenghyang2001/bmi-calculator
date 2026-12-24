@@ -13,7 +13,7 @@ const REQUIRED_IDS = [
 ];
 
 describe('markup', () => {
-  const { markup, ids, scripts, scriptTagCount } = readPage();
+  const { html, markup, ids, scripts, scriptTagCount } = readPage();
 
   for (const id of REQUIRED_IDS) {
     test(`exactly one element #${id}`, () => {
@@ -31,10 +31,21 @@ describe('markup', () => {
   // Until the scripts have loaded, Calculate submits the form natively. A named
   // field would then put the user's height or weight in the URL.
   test('no form field has a name, so a native submit sends no values', () => {
-    // Looks at the whole page, not at single tags, so that no odd way to write a
-    // tag gets past it. Only the viewport <meta> has a name.
-    const rest = markup.replace('<meta name="viewport"', '<meta');
+    const fields = markup.match(/<(input|select|textarea|button)\b[^>]*>/gi) ?? [];
+    assert.ok(fields.length > 0, 'found no form fields');
+    assert.deepEqual(fields.filter((tag) => /\sname\s*=/i.test(tag)), []);
+
+    // Also looks at the whole page, not only at single tags, so that no odd way to
+    // write a tag gets past it. Only the viewport <meta>, exactly as is, has a name.
+    const rest = markup.replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '');
     assert.doesNotMatch(rest, /(?<![\w-])name\s*=/i);
+  });
+
+  // The checks read index.html with regular expressions. A browser ignores these in
+  // some places and not in others, so they could hide something from the checks.
+  test('index.html has no comments, and no tags inside a script', () => {
+    assert.doesNotMatch(html, /<!--/);
+    for (const { code } of scripts) assert.doesNotMatch(code, /<[a-z/!]/i);
   });
 
   test('scripts are local classic scripts, so the page works from file://', () => {
